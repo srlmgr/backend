@@ -106,6 +106,43 @@ func TestParsedInputMatchesEntriesByCreationOrder(t *testing.T) {
 	}
 }
 
+func TestParsedInputExcludesIgnoredEntries(t *testing.T) {
+	input := &importer.ParsedImportPayload{
+		Results: []*importer.ResultRow{
+			{DriverID: "driver-a", Name: "Driver A"},
+			{DriverID: "driver-b", Name: "Driver B"},
+		},
+	}
+	entries := []*models.ResultEntry{
+		{
+			ID:             1,
+			State:          models.ResultEntryStateIgnore,
+			RawDriverName:  null.From("Ignored Driver"),
+			FinishPosition: 1,
+		},
+		{
+			ID:             2,
+			State:          "normal",
+			RawDriverName:  null.From("Edited Driver"),
+			FinishPosition: 2,
+		},
+	}
+
+	got, err := parsedInputWithResultEntries(input, entries, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Results) != 1 {
+		t.Fatalf("unexpected resolved row count: got %d want 1", len(got.Results))
+	}
+	if got.Results[0].Name != "Edited Driver" {
+		t.Fatalf("unexpected eligible row: %+v", got.Results[0])
+	}
+	if got.Results[0].DriverID != "" {
+		t.Fatalf("unexpected eligible row: %+v", got.Results[0])
+	}
+}
+
 //nolint:whitespace // editor/linter issue
 func TestMergeResolvedEntriesPreservesExistingFields(t *testing.T) {
 	existing := []*models.ResultEntry{{
@@ -153,9 +190,7 @@ func TestMergeResolvedEntriesPreservesIgnoredState(t *testing.T) {
 		ID:    12,
 		State: models.ResultEntryStateIgnore,
 	}}
-	result := &importer.Result{Entries: []*models.ResultEntry{{
-		State: "normal",
-	}}}
+	result := &importer.Result{Entries: []*models.ResultEntry{}}
 
 	if err := mergeResolvedEntries(result, existing); err != nil {
 		t.Fatal(err)
@@ -165,6 +200,27 @@ func TestMergeResolvedEntriesPreservesIgnoredState(t *testing.T) {
 			"unexpected merged state: got %q want %q",
 			got,
 			models.ResultEntryStateIgnore,
+		)
+	}
+}
+
+func TestMergeResolvedEntriesPreservesDQState(t *testing.T) {
+	existing := []*models.ResultEntry{{
+		ID:    12,
+		State: models.ResultEntryStateDQ,
+	}}
+	result := &importer.Result{Entries: []*models.ResultEntry{{
+		State: "normal",
+	}}}
+
+	if err := mergeResolvedEntries(result, existing); err != nil {
+		t.Fatal(err)
+	}
+	if got := result.Entries[0].State; got != models.ResultEntryStateDQ {
+		t.Fatalf(
+			"unexpected merged state: got %q want %q",
+			got,
+			models.ResultEntryStateDQ,
 		)
 	}
 }

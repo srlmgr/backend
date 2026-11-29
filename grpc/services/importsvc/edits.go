@@ -8,6 +8,7 @@ import (
 	commonv1 "buf.build/gen/go/srlmgr/api/protocolbuffers/go/backend/common/v1"
 	importv1 "buf.build/gen/go/srlmgr/api/protocolbuffers/go/backend/import/v1"
 	"connectrpc.com/connect/v2"
+	"github.com/aarondl/opt/null"
 	"github.com/aarondl/opt/omit"
 	"github.com/aarondl/opt/omitnull"
 	"github.com/stephenafamo/bob/types"
@@ -144,54 +145,41 @@ func (s *service) ApplyResultEdits(
 	}, nil
 }
 
-//nolint:whitespace,lll,funlen // editor/linter issue
+//nolint:whitespace // editor/linter issue
 func buildResultEntrySetterFromProto(
 	row *commonv1.ResultEntry,
 	execUser string,
 ) *models.ResultEntrySetter {
 	setter := &models.ResultEntrySetter{
-		UpdatedAt: omit.From(time.Now()),
-		UpdatedBy: omit.From(execUser),
+		FinishPosition:    omit.From(row.GetFinishingPosition()),
+		LapsCompleted:     omit.From(row.GetCompletedLaps()),
+		FastestLapTimeMS:  nullOnZero(row.GetFastestLapTimeMs()),
+		QualiLapTimeMS:    nullOnZero(row.GetQualiTimeMs()),
+		TotalTimeMS:       nullOnZero(row.GetTotalTimeMs()),
+		DriverID:          nullOnZero(int32(row.GetDriverId())),
+		CarModelVariantID: nullOnZero(int32(row.GetCarModelVariantId())),
+		Incidents:         omitnull.From(row.GetIncidents()),
+		Offtracks:         omit.From(row.GetOfftracks()),
+		State:             omit.From(resultStateToStr(row.GetState())),
+		IsGuestStarter:    omit.From(row.GetIsGuestDriver()),
+		AdminNotes:        omitnull.From(row.GetAdminNotes()),
+		RawCarName:        omitnull.From(row.GetRawCarName()),
+		RawDriverName:     omitnull.From(row.GetRawDriverName()),
+		RawTeamName:       omitnull.From(row.GetRawTeamName()),
+		CarNumber:         omitnull.From(row.GetCarNumber()),
+		UpdatedAt:         omit.From(time.Now()),
+		UpdatedBy:         omit.From(execUser),
 	}
 
-	if driverID := row.GetDriverId(); driverID != 0 {
-		setter.DriverID = omitnull.From(int32(driverID))
-	}
-
-	if carModelVariantID := row.GetCarModelVariantId(); carModelVariantID != 0 {
-		setter.CarModelVariantID = omitnull.From(int32(carModelVariantID))
-	}
-
-	if pos := row.GetFinishingPosition(); pos != 0 {
-		setter.FinishPosition = omit.From(pos)
-	}
-
-	if laps := row.GetCompletedLaps(); laps != 0 {
-		setter.LapsCompleted = omit.From(laps)
-	}
-
-	if lapTimeMs := row.GetFastestLapTimeMs(); lapTimeMs != 0 {
-		setter.FastestLapTimeMS = omitnull.From(lapTimeMs)
-	}
-
-	if incidents := row.GetIncidents(); incidents != 0 {
-		setter.Incidents = omitnull.From(incidents)
-	}
-
-	if state := row.GetState(); state != commonv1.ResultEntryState_RESULT_ENTRY_STATE_UNSPECIFIED {
-		setter.State = omit.From(resultStateToStr(state))
-	}
-
-	setter.IsGuestStarter = omit.From(row.GetIsGuestDriver())
-
-	if notes := row.GetAdminNotes(); notes != "" {
-		setter.AdminNotes = omitnull.From(notes)
-	}
-	setter.RawCarName = omitnull.From(row.GetRawCarName())
-	setter.RawDriverName = omitnull.From(row.GetRawDriverName())
-	setter.RawTeamName = omitnull.From(row.GetRawTeamName())
-	setter.CarNumber = omitnull.From(row.GetCarNumber())
 	return setter
+}
+
+func nullOnZero[T comparable](v T) omitnull.Val[T] {
+	var zero T
+	if v == zero {
+		return omitnull.FromNull(null.Val[T]{})
+	}
+	return omitnull.From(v)
 }
 
 //nolint:exhaustive // by design

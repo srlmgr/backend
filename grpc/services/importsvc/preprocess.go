@@ -13,6 +13,7 @@ import (
 
 	"github.com/srlmgr/backend/db/models"
 	"github.com/srlmgr/backend/grpc/services/conversion"
+	"github.com/srlmgr/backend/grpc/services/importsvc/importer"
 	"github.com/srlmgr/backend/grpc/services/importsvc/processor"
 	"github.com/srlmgr/backend/log"
 	"github.com/srlmgr/backend/repository"
@@ -87,19 +88,26 @@ func (s *service) previewMappings(
 	if err != nil {
 		return nil, err
 	}
-	resolved, err := resolver.ResolveInput(input)
-	if err != nil {
-		return nil, fmt.Errorf("resolve preview mappings: %w", err)
+	resolved := &importer.Result{
+		Entries:  []*models.ResultEntry{},
+		Unmapped: nil,
+	}
+	if len(input.Results) > 0 {
+		resolved, err = resolver.ResolveInput(input)
+		if err != nil {
+			return nil, fmt.Errorf("resolve preview mappings: %w", err)
+		}
 	}
 	for _, mapping := range resolved.Unmapped {
 		if mapping.ResultIndex == nil {
 			continue
 		}
 		index := int(mapping.GetResultIndex())
-		if index < 0 || index >= len(entries) {
+		eligible := eligibleEntriesInOriginalOrder(entries)
+		if index < 0 || index >= len(eligible) {
 			return nil, fmt.Errorf("unresolved mapping has invalid result index %d", index)
 		}
-		entryID := uint32(entries[index].ID)
+		entryID := uint32(eligible[index].ID)
 		mapping.ResultEntryId = &entryID
 	}
 	scopeMappingsToGrid(resolved.Unmapped, uint32(gridID))
