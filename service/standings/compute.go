@@ -99,7 +99,7 @@ func ParticipationsFromResultEntries(
 		if entry == nil {
 			continue
 		}
-		if models.IsResultEntryIgnored(entry) {
+		if models.IsResultEntryExcluded(entry) {
 			continue
 		}
 		if referenceID(entry) <= 0 {

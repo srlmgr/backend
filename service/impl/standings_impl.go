@@ -261,7 +261,7 @@ func (sp *standingProc) recomputeFinishPosByClassAndGrid() map[int32][]*models.R
 	// first: split by classID
 	eligibleEntries := lo.Filter(sp.resultEntries,
 		func(item *models.ResultEntry, _ int) bool {
-			return item != nil && !models.IsResultEntryIgnored(item)
+			return item != nil && !models.IsResultEntryExcluded(item)
 		})
 	resultsByClass := lo.GroupBy(eligibleEntries,
 		func(item *models.ResultEntry) int32 { return item.CarClassID.GetOrZero() })

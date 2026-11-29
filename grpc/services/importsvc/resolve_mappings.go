@@ -70,9 +70,16 @@ func (s *service) ResolveMappings(
 		if err != nil {
 			return err
 		}
-		resolved, err = resolver.ResolveInput(input)
-		if err != nil {
-			return fmt.Errorf("resolve mappings: %w", err)
+		if len(input.Results) == 0 {
+			resolved = &importer.Result{
+				Entries:  []*models.ResultEntry{},
+				Unmapped: nil,
+			}
+		} else {
+			resolved, err = resolver.ResolveInput(input)
+			if err != nil {
+				return fmt.Errorf("resolve mappings: %w", err)
+			}
 		}
 		if err := mergeResolvedEntries(resolved, existing); err != nil {
 			return err
@@ -98,10 +105,11 @@ func (s *service) ResolveMappings(
 				continue
 			}
 			index := int(mapping.GetResultIndex())
-			if index < 0 || index >= len(existing) {
+			eligible := eligibleEntriesInOriginalOrder(existing)
+			if index < 0 || index >= len(eligible) {
 				return fmt.Errorf("unresolved mapping has invalid result index %d", index)
 			}
-			entryID := uint32(existing[index].ID)
+			entryID := uint32(eligible[index].ID)
 			mapping.ResultEntryId = &entryID
 		}
 		scopeMappingsToGrid(resolved.Unmapped, uint32(gridID))
@@ -128,25 +136,21 @@ func parsedInputWithResultEntries(
 	if input == nil {
 		return nil, errors.New("parsed import input is nil")
 	}
-	// TODO: check if we really need this check.
-	// deactivated because it blocks deletion of result entries
-	if false && len(input.Results) != len(entries) {
-		return nil, fmt.Errorf(
-			"result entry count %d does not match import row count %d",
-			len(entries),
-			len(input.Results),
-		)
-	}
 
-	entriesInImportOrder := append([]*models.ResultEntry(nil), entries...)
+	entriesInImportOrder := entriesInResultOrder(entries)
 	for i, entry := range entriesInImportOrder {
 		if entry == nil {
 			return nil, fmt.Errorf("result entry %d is nil", i)
 		}
 	}
-	sort.SliceStable(entriesInImportOrder, func(i, j int) bool {
-		return entriesInImportOrder[i].ID < entriesInImportOrder[j].ID
-	})
+	if len(input.Results) < len(entriesInImportOrder) {
+		return nil, fmt.Errorf(
+			"import row count %d is smaller than result entry count %d",
+			len(input.Results),
+			len(entriesInImportOrder),
+		)
+	}
+
 	sourceRows := make(map[*models.ResultEntry]*importer.ResultRow, len(entries))
 	for i, entry := range entriesInImportOrder {
 		if input.Results[i] == nil {
@@ -156,11 +160,42 @@ func parsedInputWithResultEntries(
 	}
 
 	updated := *input
-	updated.Results = make([]*importer.ResultRow, len(entries))
-	for i, entry := range entries {
-		updated.Results[i] = resultEntryImportRow(sourceRows[entry], entry, isTeamBased)
+	updated.Results = make([]*importer.ResultRow, 0, len(entries))
+	for _, entry := range entries {
+		if models.IsResultEntryIgnored(entry) {
+			continue
+		}
+		updated.Results = append(
+			updated.Results,
+			resultEntryImportRow(sourceRows[entry], entry, isTeamBased),
+		)
 	}
 	return &updated, nil
+}
+
+func entriesInResultOrder(entries []*models.ResultEntry) []*models.ResultEntry {
+	ordered := append([]*models.ResultEntry(nil), entries...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		if ordered[i] == nil {
+			return false
+		}
+		if ordered[j] == nil {
+			return true
+		}
+		return ordered[i].ID < ordered[j].ID
+	})
+	return ordered
+}
+
+//nolint:lll // one concise helper signature
+func eligibleEntriesInOriginalOrder(entries []*models.ResultEntry) []*models.ResultEntry {
+	eligible := make([]*models.ResultEntry, 0, len(entries))
+	for _, entry := range entries {
+		if entry != nil && !models.IsResultEntryIgnored(entry) {
+			eligible = append(eligible, entry)
+		}
+	}
+	return eligible
 }
 
 //nolint:whitespace // editor/linter issue
@@ -199,7 +234,7 @@ func resultEntryImportRow(
 	return &row
 }
 
-//nolint:whitespace // editor/linter issue
+//nolint:whitespace,funlen // preserve original entry order while merging
 func mergeResolvedEntries(
 	result *importer.Result,
 	existing []*models.ResultEntry,
@@ -207,56 +242,47 @@ func mergeResolvedEntries(
 	if result == nil {
 		return errors.New("resolved result is nil")
 	}
-	if len(result.Entries) != len(existing) {
+	eligible := eligibleEntriesInOriginalOrder(existing)
+	if len(result.Entries) != len(eligible) {
 		return fmt.Errorf(
-			"resolved entry count %d does not match existing entry count %d",
+			"resolved entry count %d does not match eligible entry count %d",
 			len(result.Entries),
-			len(existing),
+			len(eligible),
 		)
 	}
 
-	resolvedEntries := result.Entries
 	mergedEntries := make([]*models.ResultEntry, 0, len(existing))
-	for i := 0; len(existing) > 0; i++ {
-		existingEntry := existing[0]
+	resolvedByID := make(map[int32]*models.ResultEntry, len(result.Entries))
+	for i, entry := range eligible {
+		resolvedByID[entry.ID] = result.Entries[i]
+	}
+
+	for i, existingEntry := range existing {
 		if existingEntry == nil {
 			return fmt.Errorf("existing result entry %d is nil", i)
 		}
-		if len(resolvedEntries) == 0 {
-			return fmt.Errorf("resolved result entry %d is missing", i)
+		if models.IsResultEntryIgnored(existingEntry) ||
+			models.IsResultEntryDQ(existingEntry) {
+			entry := *existingEntry
+			mergedEntries = append(mergedEntries, &entry)
+			continue
 		}
-		resolved := resolvedEntries[0]
+		resolved := resolvedByID[existingEntry.ID]
 		if resolved == nil {
-			return fmt.Errorf("resolved result entry %d is nil", i)
+			return fmt.Errorf("resolved result entry %d is missing", existingEntry.ID)
 		}
 
 		entry := *existingEntry
-		entry.State = resultEntryStateAfterMapping(existingEntry, resolved)
+		entry.State = resolved.State
 		entry.DriverID = resolved.DriverID
 		entry.TeamID = resolved.TeamID
 		entry.TeamDrivers = resolved.TeamDrivers
 		entry.CarModelVariantID = resolved.CarModelVariantID
 		entry.CarClassID = resolved.CarClassID
 		mergedEntries = append(mergedEntries, &entry)
-		existing = existing[1:]
-		resolvedEntries = resolvedEntries[1:]
-	}
-	if len(resolvedEntries) > 0 {
-		return errors.New("resolved result has extra entries")
 	}
 	result.Entries = mergedEntries
 	return nil
-}
-
-//nolint:whitespace // editor/linter issue
-func resultEntryStateAfterMapping(
-	existing,
-	resolved *models.ResultEntry,
-) string {
-	if models.IsResultEntryIgnored(existing) {
-		return existing.State
-	}
-	return resolved.State
 }
 
 //nolint:whitespace // editor/linter issue

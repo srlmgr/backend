@@ -27,6 +27,12 @@ func TestParticipationsFromResultEntries(t *testing.T) {
 			FinishPosition: 1,
 			State:          models.ResultEntryStateIgnore,
 		},
+		{
+			RaceGridID:     40,
+			DriverID:       null.From(int32(11)),
+			FinishPosition: 1,
+			State:          models.ResultEntryStateDQ,
+		},
 	}, func(entry *models.ResultEntry) int32 {
 		return entry.DriverID.GetOrZero()
 	})

@@ -27,9 +27,20 @@ func TestRecomputeFinishPosByClassAndGridIgnoresExcludedEntries(t *testing.T) {
 		RaceGridID:     20,
 		FinishPosition: 3,
 	}
+	disqualified := &models.ResultEntry{
+		CarClassID:     null.From(int32(10)),
+		RaceGridID:     20,
+		FinishPosition: 4,
+		State:          models.ResultEntryStateDQ,
+	}
 
 	results := (&standingProc{
-		resultEntries: []*models.ResultEntry{normalFirst, ignored, normalSecond},
+		resultEntries: []*models.ResultEntry{
+			normalFirst,
+			ignored,
+			normalSecond,
+			disqualified,
+		},
 	}).recomputeFinishPosByClassAndGrid()
 
 	classResults := results[10]

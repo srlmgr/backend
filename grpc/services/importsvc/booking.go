@@ -96,16 +96,20 @@ func (s *service) ComputeBookingEntries(
 		return nil, s.conversion.ToConnectError(err)
 	}
 	// TODO: remove debugs
-	l.Debug("event computed", log.Int("num_outputs", len(outputs)))
-	lo.ForEach(outputs, func(output points.GridOutput, _ int) {
-		fmt.Printf("summary for gridID %d\n", output.GridID)
-		lo.ForEach(output.Outputs, func(entry points.Output, _ int) {
-			fmt.Printf(
-				"entry for refID %d: points=%.1f, origin:%s description=%s\n",
-				entry.ReferenceID(), entry.Points(), entry.Origin(), entry.Msg(),
-			)
+	debug := false
+	if debug {
+
+		l.Debug("event computed", log.Int("num_outputs", len(outputs)))
+		lo.ForEach(outputs, func(output points.GridOutput, _ int) {
+			fmt.Printf("summary for gridID %d\n", output.GridID)
+			lo.ForEach(output.Outputs, func(entry points.Output, _ int) {
+				fmt.Printf(
+					"entry for refID %d: points=%.1f, origin:%s description=%s\n",
+					entry.ReferenceID(), entry.Points(), entry.Origin(), entry.Msg(),
+				)
+			})
 		})
-	})
+	}
 
 	if txErr := s.withTx(ctx, func(ctx context.Context) error {
 		// Delete previously computed driver booking entries for idempotency.
@@ -232,7 +236,7 @@ func (s *bookingProc) computeEvent(
 	eligibleEntries := lo.Filter(
 		s.resultEntries,
 		func(item *models.ResultEntry, _ int) bool {
-			return item != nil && !models.IsResultEntryIgnored(item)
+			return item != nil && !models.IsResultEntryExcluded(item)
 		},
 	)
 	byGridID := lo.GroupBy(eligibleEntries, func(item *models.ResultEntry) int32 {
