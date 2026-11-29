@@ -7,6 +7,8 @@ import (
 	model "github.com/srlmgr/backend/html/server/model"
 	baseTempl "github.com/srlmgr/backend/html/server/templates"
 	util "github.com/srlmgr/backend/html/server/util"
+	gs "github.com/srlmgr/backend/service"
+	svcStandings "github.com/srlmgr/backend/service/standings"
 )
 
 func navURL(url string) string {
@@ -49,6 +51,20 @@ func primSubNavClasses(c model.CurrentNavValues, current model.SubViewType) []st
 		ret = append(ret, "active")
 	}
 	return ret
+}
+
+func totalSkipPoints(info *svcStandings.SkipInfo) int32 {
+	if info == nil {
+		return 0
+	}
+	return info.TotalPoints
+}
+
+func pointsDelta(entries []*gs.Standing, index int) int32 {
+	if index < 0 || index >= len(entries) || len(entries) == 0 {
+		return 0
+	}
+	return entries[index].Data.TotalPoints - entries[0].Data.TotalPoints
 }
 
 templ primaryNav(c *model.SeasonStandingsContainer) {
@@ -110,6 +126,10 @@ templ PrimaryDriverStandings(c *model.SeasonStandingsContainer, snippet bool) {
 				<th class="border border-gray-300 px-4 py-2">CarNum</th>
 				<th class="border border-gray-300 px-4 py-2">Fahrer</th>
 				<th class="border border-gray-300 px-4 py-2">Gesamt</th>
+				<th class="border border-gray-300 px-4 py-2">Diff</th>
+				if c.NavData.NavValues().SubView() == model.SubViewPrimSkip {
+					<th class="border border-gray-300 px-4 py-2">Streicher</th>
+				}
 				<th class="border border-gray-300 px-4 py-2">Bonus</th>
 				<th class="border border-gray-300 px-4 py-2">Strafen</th>
 				<th class="border border-gray-300 px-4 py-2">Rennen</th>
@@ -125,6 +145,10 @@ templ PrimaryDriverStandings(c *model.SeasonStandingsContainer, snippet bool) {
 					<td class="border border-gray-300 px-4 py-2">{ c.ResolvePrimary(s.ReferenceID).CarNum }</td>
 					<td class="border border-gray-300 px-4 py-2">{ c.ResolvePrimary(s.ReferenceID).Name }</td>
 					<td class="border border-gray-300 px-4 py-2">{ s.Data.TotalPoints }</td>
+					<td class="border border-gray-300 px-4 py-2">{ pointsDelta(c.ServiceData.Primary, i) }</td>
+					if c.NavData.NavValues().SubView() == model.SubViewPrimSkip {
+						<td class="border border-gray-300 px-4 py-2">{ totalSkipPoints(s.SkipInfo) }</td>
+					}
 					<td class="border border-gray-300 px-4 py-2">{ s.Data.BonusPoints }</td>
 					<td class="border border-gray-300 px-4 py-2">{ s.Data.PenaltyPoints }</td>
 					<td class="border border-gray-300 px-4 py-2">{ s.Data.NumRaces }</td>
@@ -150,6 +174,10 @@ templ PrimaryTeamStandings(c *model.SeasonStandingsContainer, snippet bool) {
 				<th class="border border-gray-300 px-4 py-2">CarNum</th>
 				<th class="border border-gray-300 px-4 py-2">Team</th>
 				<th class="border border-gray-300 px-4 py-2">Punkte</th>
+				<th class="border border-gray-300 px-4 py-2">Diff</th>
+				if c.NavData.NavValues().SubView() == model.SubViewPrimSkip {
+					<th class="border border-gray-300 px-4 py-2">Streicher</th>
+				}
 				<th class="border border-gray-300 px-4 py-2">Bonus</th>
 				<th class="border border-gray-300 px-4 py-2">Strafen</th>
 				<th class="border border-gray-300 px-4 py-2">Rennen</th>
@@ -165,6 +193,10 @@ templ PrimaryTeamStandings(c *model.SeasonStandingsContainer, snippet bool) {
 					<td class="border border-gray-300 px-4 py-2">{ c.ResolvePrimary(s.ReferenceID).CarNum }</td>
 					<td class="border border-gray-300 px-4 py-2">{ c.ResolvePrimary(s.ReferenceID).Name }</td>
 					<td class="border border-gray-300 px-4 py-2">{ s.Data.TotalPoints }</td>
+					<td class="border border-gray-300 px-4 py-2">{ pointsDelta(c.ServiceData.Primary, i) }</td>
+					if c.NavData.NavValues().SubView() == model.SubViewPrimSkip {
+						<td class="border border-gray-300 px-4 py-2">{ totalSkipPoints(s.SkipInfo) }</td>
+					}
 					<td class="border border-gray-300 px-4 py-2">{ s.Data.BonusPoints }</td>
 					<td class="border border-gray-300 px-4 py-2">{ s.Data.PenaltyPoints }</td>
 					<td class="border border-gray-300 px-4 py-2">{ s.Data.NumRaces }</td>

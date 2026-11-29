@@ -79,6 +79,7 @@ type (
 		CarClasses            []*CarClass
 		PrimaryMatrixLookup   map[IDTuple]int
 		SecondaryMatrixLookup map[IDTuple]int
+		PrimarySkippedLookup  map[IDTuple]bool
 		NavData               SeasonNav
 	}
 )
@@ -268,4 +269,14 @@ func (s *SeasonResultsOverviewContainer) PrimaryMatrix(referenceID, eventID int)
 
 func (s *SeasonResultsOverviewContainer) SecondaryMatrix(referenceID, eventID int) int {
 	return s.SecondaryMatrixLookup[IDTuple{ReferenceID: referenceID, SubID: eventID}]
+}
+
+//nolint:whitespace // editor/linter issue
+func (s *SeasonResultsOverviewContainer) IsPrimarySkipped(
+	referenceID, eventID int,
+) bool {
+	return s.PrimarySkippedLookup[IDTuple{
+		ReferenceID: referenceID,
+		SubID:       eventID,
+	}]
 }

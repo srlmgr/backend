@@ -35,6 +35,7 @@ type (
 	CacheResultsKey struct {
 		SeasonID int
 		ClassID  int
+		SkipMode standings.SkipModeType
 	}
 	CacheSeasonParticipantsKey struct {
 		SeasonID int
@@ -124,12 +125,13 @@ func (s *cachedService) GetEventStandings(
 func (s *cachedService) GetResultsOverview(
 	ctx context.Context,
 	seasonID, classID int,
+	skipMode standings.SkipModeType,
 ) (*model.SeasonResultsOverviewContainer, error) {
-	key := CacheResultsKey{SeasonID: seasonID, ClassID: classID}
+	key := CacheResultsKey{SeasonID: seasonID, ClassID: classID, SkipMode: skipMode}
 	if v, ok := s.resultsOverviewCache.Get(ctx, key); ok {
 		return v, nil
 	}
-	ret, err := s.Service.GetResultsOverview(ctx, seasonID, classID)
+	ret, err := s.Service.GetResultsOverview(ctx, seasonID, classID, skipMode)
 	if err == nil {
 		s.resultsOverviewCache.Set(ctx, key, ret)
 	}

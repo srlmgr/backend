@@ -1,6 +1,17 @@
 package standings
 
 type (
+	// SkipInfo describes event contributions excluded by the skip calculation.
+	SkipInfo struct {
+		TotalPoints int32
+		Details     []SkipInfoDetails
+	}
+	// SkipInfoDetails describes one event contribution excluded by the skip calculation.
+	SkipInfoDetails struct {
+		EventID int32
+		EventNo int32
+		Points  int32
+	}
 	StandingData struct {
 		Position       int32
 		PrevPosition   int32

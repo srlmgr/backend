@@ -8,6 +8,7 @@ import (
 	dbModels "github.com/srlmgr/backend/db/models"
 	"github.com/srlmgr/backend/html/server/model"
 	gs "github.com/srlmgr/backend/service"
+	svcStandings "github.com/srlmgr/backend/service/standings"
 	"github.com/srlmgr/backend/service/summary"
 )
 
@@ -15,6 +16,7 @@ import (
 func (s *serviceImpl) GetResultsOverview(
 	ctx context.Context,
 	seasonID, classID int,
+	skipMode svcStandings.SkipModeType,
 ) (
 	*model.SeasonResultsOverviewContainer, error,
 ) {
@@ -30,9 +32,22 @@ func (s *serviceImpl) GetResultsOverview(
 	if err != nil {
 		return nil, err
 	}
+	primarySkippedLookup := make(map[model.IDTuple]bool)
+	if skipMode != svcStandings.SkipModeNever {
+		standingsData, standingsErr := s.svc.StandingsService().GetSeasonStandings(
+			ctx,
+			seasonID,
+			skipMode,
+		)
+		if standingsErr != nil {
+			return nil, standingsErr
+		}
+		primarySkippedLookup = applyPrimaryStandings(overview, standingsData)
+	}
 	ret := &model.SeasonResultsOverviewContainer{
-		ServiceData:      overview,
-		SeasonsContainer: seasonContainer,
+		ServiceData:          overview,
+		SeasonsContainer:     seasonContainer,
+		PrimarySkippedLookup: primarySkippedLookup,
 		Events: lo.Map(events, func(e *dbModels.Event, _ int) *model.Event {
 			return &model.Event{
 				ID:   int(e.ID),
@@ -95,6 +110,50 @@ func (s *serviceImpl) GetResultsOverview(
 	ret.PrimaryMatrixLookup = createPrimaryMatrixLookup(overview)
 	ret.SecondaryMatrixLookup = createSecondaryMatrixLookup(overview)
 	return ret, nil
+}
+
+//nolint:whitespace // editor/linter issue
+func applyPrimaryStandings(
+	overview *gs.SummaryContainer,
+	standingsData *gs.StandingsContainer,
+) map[model.IDTuple]bool {
+	summariesByID := make(map[int]*summary.SummaryEntry, len(overview.PrimarySummaries))
+	for _, entry := range overview.PrimarySummaries {
+		summariesByID[entry.ReferenceID] = entry
+	}
+
+	primarySummaries := make(
+		[]*summary.SummaryEntry,
+		0,
+		len(standingsData.Primary),
+	)
+	skippedLookup := make(map[model.IDTuple]bool)
+	for _, standing := range standingsData.Primary {
+		entry := summariesByID[standing.ReferenceID]
+		if entry == nil {
+			entry = &summary.SummaryEntry{
+				ReferenceID: standing.ReferenceID,
+				CarClassID:  standing.CarClassID,
+			}
+		} else {
+			entryCopy := *entry
+			entry = &entryCopy
+		}
+		entry.Points.TotalPoints = int(standing.Data.TotalPoints)
+		primarySummaries = append(primarySummaries, entry)
+
+		if standing.SkipInfo == nil {
+			continue
+		}
+		for _, detail := range standing.SkipInfo.Details {
+			skippedLookup[model.IDTuple{
+				ReferenceID: standing.ReferenceID,
+				SubID:       int(detail.EventID),
+			}] = true
+		}
+	}
+	overview.PrimarySummaries = primarySummaries
+	return skippedLookup
 }
 
 //nolint:whitespace //editor/linter issue

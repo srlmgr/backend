@@ -10,14 +10,16 @@ import (
 	mainTempl "github.com/srlmgr/backend/html/server/templates"
 	"github.com/srlmgr/backend/html/server/templates/resultsoverview"
 	"github.com/srlmgr/backend/html/server/util"
+	svcStandings "github.com/srlmgr/backend/service/standings"
 )
 
 type (
 	resultsOverviewProcessor struct {
-		s    service.Service
-		r    *http.Request
-		w    http.ResponseWriter
-		view model.ViewType
+		s        service.Service
+		r        *http.Request
+		w        http.ResponseWriter
+		view     model.ViewType
+		skipMode svcStandings.SkipModeType
 	}
 )
 
@@ -25,6 +27,10 @@ func registerSeasonResultsOverviewRoutes(mux *http.ServeMux, s service.Service) 
 	mux.HandleFunc(
 		util.GetHandlerURL("/seasons/{seasonID}/results/overview/primary"),
 		handleSeasonResultsOverview(s),
+	)
+	mux.HandleFunc(
+		util.GetHandlerURL("/seasons/{seasonID}/results/overview/primary/skips"),
+		handleSeasonResultsOverviewSkips(s),
 	)
 	mux.HandleFunc(
 		util.GetHandlerURL("/seasons/{seasonID}/results/overview/secondary"),
@@ -37,7 +43,11 @@ func handleSeasonResultsOverview(
 	s service.Service,
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		p := &resultsOverviewProcessor{s: s, w: w, r: r, view: model.ViewPrimaryOverview}
+		p := &resultsOverviewProcessor{
+			s: s, w: w, r: r,
+			view:     model.ViewPrimaryOverview,
+			skipMode: svcStandings.SkipModeNever,
+		}
 		sData := p.process()
 		if sData == nil {
 			http.Error(w,
@@ -58,12 +68,44 @@ func handleSeasonResultsOverview(
 	}
 }
 
+//nolint:whitespace // editor/linter issue
+func handleSeasonResultsOverviewSkips(
+	s service.Service,
+) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		p := &resultsOverviewProcessor{
+			s: s, w: w, r: r,
+			view:     model.ViewPrimaryOverview,
+			skipMode: svcStandings.SkipModeAlways,
+		}
+		sData := p.process()
+		if sData == nil {
+			http.Error(w,
+				"could not produce results overview",
+				http.StatusBadRequest)
+			return
+		}
+
+		contents := resultsoverview.PrimaryOverview(sData)
+		renderInput := resultsoverview.OverviewContent(sData, contents)
+		if err := mainTempl.HTML(renderInput).Render(r.Context(), w); err != nil {
+			http.Error(w,
+				fmt.Sprintf("failed to render results overview with skips: %v", err),
+				http.StatusInternalServerError)
+		}
+	}
+}
+
 //nolint:whitespace,dupl //editor/linter issue
 func handleSeasonResultsOverviewSecondary(
 	s service.Service,
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		p := &resultsOverviewProcessor{s: s, w: w, r: r, view: model.ViewSecondaryOverview}
+		p := &resultsOverviewProcessor{
+			s: s, w: w, r: r,
+			view:     model.ViewSecondaryOverview,
+			skipMode: svcStandings.SkipModeNever,
+		}
 		sData := p.process()
 		if sData == nil {
 			http.Error(w,
@@ -121,7 +163,12 @@ func (p *resultsOverviewProcessor) process() *model.SeasonResultsOverviewContain
 	}
 	var sData *model.SeasonResultsOverviewContainer
 	var sErr error
-	sData, sErr = p.s.GetResultsOverview(p.r.Context(), seasonID, classID)
+	sData, sErr = p.s.GetResultsOverview(
+		p.r.Context(),
+		seasonID,
+		classID,
+		p.skipMode,
+	)
 	if sErr != nil {
 		http.Error(p.w,
 			fmt.Sprintf("failed to get season results overview: %v", sErr),
@@ -130,10 +177,17 @@ func (p *resultsOverviewProcessor) process() *model.SeasonResultsOverviewContain
 	}
 	navComps := &myNavComponent{
 		view:       p.view,
-		subView:    "",
 		seasonID:   seasonID,
 		seriesID:   int(season.SeriesID),
 		carClassID: classID,
+	}
+	switch p.skipMode {
+	case svcStandings.SkipModeAlways, svcStandings.SkipModeWhenApplicable:
+		navComps.subView = model.SubViewPrimSkip
+	case svcStandings.SkipModeNever:
+		navComps.subView = model.SubViewPrimNoSkip
+	default:
+		navComps.subView = ""
 	}
 	sData.NavData = &myNav{
 		sc:          sData.SeasonsContainer,

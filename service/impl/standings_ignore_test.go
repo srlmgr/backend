@@ -4,8 +4,12 @@ import (
 	"testing"
 
 	"github.com/aarondl/opt/null"
+	"github.com/stretchr/testify/assert"
 
 	"github.com/srlmgr/backend/db/models"
+	"github.com/srlmgr/backend/grpc/services/importsvc/processor"
+	"github.com/srlmgr/backend/service"
+	"github.com/srlmgr/backend/service/standings"
 )
 
 func TestRecomputeFinishPosByClassAndGridIgnoresExcludedEntries(t *testing.T) {
@@ -54,4 +58,38 @@ func TestRecomputeFinishPosByClassAndGridIgnoresExcludedEntries(t *testing.T) {
 			normalSecond.FinishPosition,
 		)
 	}
+}
+
+func TestConvertToStandingsPropagatesSkipMetadata(t *testing.T) {
+	data := &standings.StandingData{Position: 1, TotalPoints: 12}
+	skipInfo := &standings.SkipInfo{
+		TotalPoints: 6,
+		Details: []standings.SkipInfoDetails{
+			{EventID: 10, EventNo: 1, Points: 4},
+			{EventID: 30, EventNo: 3, Points: 2},
+		},
+	}
+	computed := []*standings.ComputedStanding{
+		{
+			ReferenceID:  42,
+			StandingData: data,
+			SkipInfo:     skipInfo,
+		},
+	}
+	proc := &standingProc{
+		epi: &processor.EventProcInfo{
+			Event: &models.Event{ID: 50},
+		},
+	}
+
+	actual := proc.convertToStandings(
+		service.StandingsTypeDriver,
+		7,
+		computed,
+	)
+
+	assert.Len(t, actual, 1)
+	standing := actual[0]
+	assert.Same(t, data, standing.Data)
+	assert.Same(t, skipInfo, standing.SkipInfo)
 }

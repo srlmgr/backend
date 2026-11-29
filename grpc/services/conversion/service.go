@@ -178,6 +178,7 @@ func (s *ConvService) ServiceStandingsToProto(
 		ReferenceId:   uint32(svcStandings.ReferenceID),
 		CarClassId:    uint32(svcStandings.CarClassID),
 		EventId:       uint32(svcStandings.EventID),
+		SkipInfo:      serviceSkipInfoToProto(svcStandings.SkipInfo),
 		Data: &commonv1.StandingData{
 			Position:       svcStandings.Data.Position,
 			PrevPosition:   svcStandings.Data.PrevPosition,
@@ -192,6 +193,24 @@ func (s *ConvService) ServiceStandingsToProto(
 			NumTop5:        svcStandings.Data.NumTop5,
 			NumTop10:       svcStandings.Data.NumTop10,
 		},
+	}
+}
+
+func serviceSkipInfoToProto(skipInfo *standings.SkipInfo) *queryv1.SkipInfo {
+	if skipInfo == nil {
+		return nil
+	}
+
+	return &queryv1.SkipInfo{
+		TotalPoints: uint32(skipInfo.TotalPoints),
+		Details: lo.Map(skipInfo.Details,
+			func(detail standings.SkipInfoDetails, _ int) *queryv1.SkipInfoDetails {
+				return &queryv1.SkipInfoDetails{
+					EventId: uint32(detail.EventID),
+					EventNo: uint32(detail.EventNo),
+					Points:  uint32(detail.Points),
+				}
+			}),
 	}
 }
 

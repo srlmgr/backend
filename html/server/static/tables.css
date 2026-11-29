@@ -51,6 +51,31 @@ table.table-auto td:first-child {
 	white-space: nowrap;
 }
 
+table.table-auto td.skipped-result {
+	background: #fff0cc;
+	color: #784f08;
+	font-weight: 700;
+	text-decoration: line-through;
+	text-decoration-thickness: 2px;
+}
+
+.skipped-result-legend {
+	color: var(--muted);
+	font-size: 0.85rem;
+	margin: 0.75rem 0;
+}
+
+.skipped-result-legend span {
+	background: #fff0cc;
+	border: 1px solid #e9c66c;
+	color: #784f08;
+	display: inline-block;
+	margin-right: 0.4rem;
+	padding: 0.15rem 0.4rem;
+	text-decoration: line-through;
+	text-decoration-thickness: 2px;
+}
+
 @media (max-width: 44rem) {
 	table.table-auto {
 		display: block;

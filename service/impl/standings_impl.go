@@ -123,15 +123,15 @@ func (s *standingsImpl) GetEventStandings(
 	useEvents := lo.Filter(allEvents, func(item *models.Event, _ int) bool {
 		return item.SequenceNo <= event.SequenceNo
 	})
-	useEventIDs := lo.Map(useEvents, func(item *models.Event, _ int) int32 {
-		return item.ID
+	eventModels := lo.Map(useEvents, func(item *models.Event, _ int) models.Event {
+		return *item
 	})
 
 	ret, err := doInSpan(ctx, l, s.tracer, "compute standings",
 		func(ctx context.Context) (*service.StandingsContainer, error) {
 			sp := &standingProc{
 				epi:            epi,
-				eventIDs:       useEventIDs,
+				events:         eventModels,
 				bookingEntries: bookingEntries,
 				resultEntries:  resultEntries,
 				skipMode:       skipMode,
@@ -149,7 +149,7 @@ func (s *standingsImpl) GetEventStandings(
 
 type standingProc struct {
 	epi            *processor.EventProcInfo
-	eventIDs       []int32
+	events         []models.Event
 	bookingEntries []*models.BookingEntry
 	resultEntries  []*models.ResultEntry
 	skipMode       standings.SkipModeType
@@ -232,13 +232,13 @@ func (sp *standingProc) computePrimaryByParam(
 		classResults := resultsByClass[classID]
 		comp := standings.NewComputeStandings()
 		computedStandings := comp.Compute(&standings.ComputeStandingsInput{
-			EventIDs: sp.eventIDs,
+			Events:   sp.events,
 			Bookings: classBookings,
 			Participations: standings.ParticipationsFromResultEntries(
 				classResults,
 				refIDResultFunc,
 			),
-			NumTotalEvents: len(sp.eventIDs),
+			NumTotalEvents: len(sp.events),
 			NumSkip:        int(sp.epi.Season.SkipEvents),
 			SkipMode:       sp.skipMode,
 			ReferenceID:    refIDBookingFunc,
@@ -305,7 +305,9 @@ func (sp *standingProc) computeSecondaryFromTeamContribution() (
 	// contains standing data per team.
 	// gets updated per event
 	workStandings := make(map[int32]*service.Standing)
-	for _, eventID := range sp.eventIDs {
+	for eventIndex := range sp.events {
+		event := &sp.events[eventIndex]
+		eventID := event.ID
 		eventBookings := bookingsByEventID[eventID]
 		currentTeamContribution := sp.aggregateTeamBookings(eventBookings)
 		for _, contribution := range currentTeamContribution {
@@ -411,7 +413,7 @@ func (sp *standingProc) convertToStandings(
 			EventID:     int(sp.epi.Event.ID),
 			CarClassID:  int(carClassID),
 			Data:        computedStanding.StandingData,
-			// DroppedEventIds: toUint32Slice(computedStanding.SkipEventIDs),
+			SkipInfo:    computedStanding.SkipInfo,
 		})
 	}
 	return ret

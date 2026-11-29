@@ -3,8 +3,8 @@ module github.com/srlmgr/backend
 go 1.27
 
 require (
-	buf.build/gen/go/srlmgr/api/connectrpc/go/v2 v2.0.2-20261117070631-7a098f389c8e.1
-	buf.build/gen/go/srlmgr/api/protocolbuffers/go v1.36.12-20261117070631-7a098f389c8e.2
+	buf.build/gen/go/srlmgr/api/connectrpc/go/v2 v2.0.2-20261129105027-47b6935c2f42.1
+	buf.build/gen/go/srlmgr/api/protocolbuffers/go v1.36.12-20261129105027-47b6935c2f42.2
 	connectrpc.com/connect/v2 v2.0.2
 	connectrpc.com/grpchealth/v2 v2.1.0
 	connectrpc.com/grpcreflect/v2 v2.0.0
