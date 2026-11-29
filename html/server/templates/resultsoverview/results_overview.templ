@@ -1,8 +1,12 @@
 package resultsoverview
 
-import "github.com/srlmgr/backend/html/server/model"
+import (
+	"fmt"
+	"strings"
 
-import "strings"
+	"github.com/srlmgr/backend/html/server/model"
+	"github.com/srlmgr/backend/html/server/util"
+)
 
 import seriesTempl "github.com/srlmgr/backend/html/server/templates/series"
 import seasonsTempl "github.com/srlmgr/backend/html/server/templates/seasons"
@@ -13,7 +17,73 @@ func abbrev(arg string) string {
 	return strings.ToUpper(arg[:3])
 }
 
-templ PrimaryOverview(c *model.SeasonResultsOverviewContainer) {
+func primaryOverviewLink(c model.SeasonNav, withSkips, snippet bool) string {
+	params := make([]string, 0, 3)
+	if snippet {
+		params = append(params,
+			fmt.Sprintf("view=%s", model.ViewPrimaryOverview),
+			fmt.Sprintf("seasonID=%d", c.Season().ID),
+		)
+		if withSkips {
+			params = append(params, fmt.Sprintf("subview=%s", model.SubViewPrimSkip))
+		} else {
+			params = append(params, fmt.Sprintf("subview=%s", model.SubViewPrimNoSkip))
+		}
+		if c.QueryParam().Has("classID") {
+			params = append(params, fmt.Sprintf("classID=%s", c.QueryParam().Get("classID")))
+		}
+		return fmt.Sprintf("%s?%s",
+			util.AdjustedSnippetURL("/snippet", c),
+			strings.Join(params, "&"),
+		)
+	}
+
+	path := fmt.Sprintf(
+		"%s/results/overview/primary",
+		util.ComposeNavURL(util.SeasonsURL(int(c.Season().ID))),
+	)
+	if withSkips {
+		path += "/skips"
+	}
+	if c.QueryParam().Has("classID") {
+		path = fmt.Sprintf("%s?classID=%s", path, c.QueryParam().Get("classID"))
+	}
+	return path
+}
+
+func primaryOverviewNavClass(
+	c model.CurrentNavValues,
+	active model.SubViewType,
+) []string {
+	classes := []string{"text-white", "font-bold"}
+	if c.SubView() == active {
+		classes = append(classes, "active")
+	}
+	return classes
+}
+
+templ primaryOverviewNav(c *model.SeasonResultsOverviewContainer, snippet bool) {
+	<nav class="bg-gray-800 text-white p-4">
+		<div class="container mx-auto flex justify-between items-center">
+			<a
+				href={ primaryOverviewLink(c.NavParam(), true, snippet) }
+				class={ primaryOverviewNavClass(c.NavData.NavValues(), model.SubViewPrimSkip) }
+			>inkl. Streicher</a>
+			<a
+				href={ primaryOverviewLink(c.NavParam(), false, snippet) }
+				class={ primaryOverviewNavClass(c.NavData.NavValues(), model.SubViewPrimNoSkip) }
+			>ohne Streicher</a>
+		</div>
+	</nav>
+}
+
+templ primaryOverviewTable(c *model.SeasonResultsOverviewContainer) {
+	if c.NavData.NavValues().SubView() == model.SubViewPrimSkip {
+		<div class="skipped-result-legend">
+			<span>Streichergebnis</span>
+			{ "Nicht in der Gesamtwertung enthalten" }
+		</div>
+	}
 	<table class="table-auto w-full border-collapse border border-gray-300">
 		<thead>
 			<tr class="bg-gray-200">
@@ -35,13 +105,28 @@ templ PrimaryOverview(c *model.SeasonResultsOverviewContainer) {
 					<td class="border border-gray-300 px-4 py-2">{ c.ResolvePrimary(s.ReferenceID).CarNum }</td>
 					<td class="border border-gray-300 px-4 py-2">{ c.ResolvePrimary(s.ReferenceID).Name }</td>
 					for _,e:= range c.Events {
-						<td class="border border-gray-300 px-4 py-2">{ c.PrimaryMatrix(s.ReferenceID, e.ID) }</td>
+						<td
+							class={
+								"border border-gray-300 px-4 py-2",
+								templ.KV("skipped-result", c.IsPrimarySkipped(s.ReferenceID, e.ID)),
+							}
+						>{ c.PrimaryMatrix(s.ReferenceID, e.ID) }</td>
 					}
 					<td class="border border-gray-300 px-4 py-2">{ s.Points.TotalPoints }</td>
 				</tr>
 			}
 		</tbody>
 	</table>
+}
+
+templ PrimaryOverview(c *model.SeasonResultsOverviewContainer) {
+	@primaryOverviewNav(c, false)
+	@primaryOverviewTable(c)
+}
+
+templ PrimaryOverviewSnippet(c *model.SeasonResultsOverviewContainer) {
+	@primaryOverviewNav(c, true)
+	@primaryOverviewTable(c)
 }
 
 templ SecondaryOverview(c *model.SeasonResultsOverviewContainer) {

@@ -29,7 +29,7 @@ type (
 		standingData         *StandingData
 		rawPointsByEventID   map[int32]int32
 		finishPositionCounts map[int32]int32
-		skipEventIDs         []int32
+		skipInfo             *SkipInfo
 	}
 	referenceEventData struct {
 		rawPoints     int32
@@ -42,12 +42,12 @@ type (
 	ComputedStanding struct {
 		ReferenceID  int32
 		StandingData *StandingData
-		SkipEventIDs []int32
+		SkipInfo     *SkipInfo
 	}
 	// SkipModeType defines how to handle skipped events when computing standings
 	SkipModeType          int
 	ComputeStandingsInput struct {
-		EventIDs       []int32
+		Events         []models.Event
 		Bookings       []*models.BookingEntry
 		Participations []Participation
 		NumTotalEvents int
@@ -120,7 +120,7 @@ func ParticipationsFromResultEntries(
 func (c *ComputeStandings) Compute(input *ComputeStandingsInput) (
 	ret []*ComputedStanding,
 ) {
-	if input == nil || len(input.EventIDs) == 0 || input.ReferenceID == nil {
+	if input == nil || len(input.Events) == 0 || input.ReferenceID == nil {
 		return nil
 	}
 
@@ -136,8 +136,12 @@ func (c *ComputeStandings) Compute(input *ComputeStandingsInput) (
 	}
 
 	workByReferenceID := make(map[int32]*referenceStandingWork)
-	processedEventIDs := make([]int32, 0, len(input.EventIDs))
-	for _, eventID := range input.EventIDs {
+	processedEventIDs := make([]int32, 0, len(input.Events))
+	eventNosByID := make(map[int32]int32, len(input.Events))
+	for eventIndex := range input.Events {
+		event := &input.Events[eventIndex]
+		eventID := event.ID
+		eventNosByID[eventID] = event.SequenceNo
 		processedEventIDs = append(processedEventIDs, eventID)
 		eventBookings := bookingsByEventID[eventID]
 		raceGridIDs := make(map[int32]struct{})
@@ -195,8 +199,9 @@ func (c *ComputeStandings) Compute(input *ComputeStandingsInput) (
 			eventData := getOrCreateReferenceEventData(eventDataByReferenceID, referenceID)
 			work.rawPointsByEventID[eventID] = eventData.rawPoints
 
-			work.standingData.TotalPoints, work.skipEventIDs = calculateTotalPoints(
+			work.standingData.TotalPoints, work.skipInfo = calculateTotalPoints(
 				processedEventIDs,
+				eventNosByID,
 				work.rawPointsByEventID,
 				input,
 			)
@@ -371,9 +376,10 @@ func getOrCreateReferenceEventData(
 //nolint:whitespace,funlen // editor/linter issue
 func calculateTotalPoints(
 	processedEventIDs []int32,
+	eventNosByID map[int32]int32,
 	rawPointsByEventID map[int32]int32,
 	input *ComputeStandingsInput,
-) (rawTotal int32, skippedEventIDs []int32) {
+) (rawTotal int32, skipInfo *SkipInfo) {
 	rawTotal = 0
 	for _, eventID := range processedEventIDs {
 		rawTotal += rawPointsByEventID[eventID]
@@ -409,19 +415,26 @@ func calculateTotalPoints(
 
 	numSkipped := min(input.NumSkip, len(sorted))
 	skippedByEventID := make(map[int32]struct{}, numSkipped)
+	skipInfo = &SkipInfo{
+		Details: make([]SkipInfoDetails, 0, numSkipped),
+	}
 	for _, item := range sorted[:numSkipped] {
 		skippedByEventID[item.eventID] = struct{}{}
 		rawTotal -= item.points
+		skipInfo.TotalPoints += item.points
 	}
 
-	skippedEventIDs = make([]int32, 0, numSkipped)
 	for _, item := range events {
 		if _, ok := skippedByEventID[item.eventID]; ok {
-			skippedEventIDs = append(skippedEventIDs, item.eventID)
+			skipInfo.Details = append(skipInfo.Details, SkipInfoDetails{
+				EventID: item.eventID,
+				EventNo: eventNosByID[item.eventID],
+				Points:  item.points,
+			})
 		}
 	}
 
-	return rawTotal, skippedEventIDs
+	return rawTotal, skipInfo
 }
 
 func shouldApplySkipMode(input *ComputeStandingsInput) bool {
@@ -434,7 +447,7 @@ func shouldApplySkipMode(input *ComputeStandingsInput) bool {
 	case SkipModeAlways:
 		return true
 	case SkipModeWhenApplicable:
-		return len(input.EventIDs) >= (input.NumTotalEvents - input.NumSkip)
+		return len(input.Events) >= (input.NumTotalEvents - input.NumSkip)
 	default:
 		return false
 	}
@@ -512,7 +525,7 @@ func computedStandingsSlice(
 		result = append(result, &ComputedStanding{
 			ReferenceID:  work.referenceID,
 			StandingData: work.standingData,
-			SkipEventIDs: work.skipEventIDs,
+			SkipInfo:     work.skipInfo,
 		})
 	}
 

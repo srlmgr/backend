@@ -27,7 +27,7 @@ func TestComputeCarriesStandingsAcrossMissingEvents(t *testing.T) {
 	compute := NewComputeStandings()
 
 	actual := compute.Compute(&ComputeStandingsInput{
-		EventIDs: []int32{10, 20, 30},
+		Events: testEvents(10, 20, 30),
 		Bookings: []*models.BookingEntry{
 			bookingEntry(10, 100, 1, 10, "finish_pos"),
 			bookingEntry(10, 100, 2, 8, "finish_pos"),
@@ -77,15 +77,15 @@ func TestComputeCarriesStandingsAcrossMissingEvents(t *testing.T) {
 		NumTop5:        2,
 		NumTop10:       2,
 	})
-	assertSkippedEvents(t, actual[0].SkipEventIDs)
-	assertSkippedEvents(t, actual[1].SkipEventIDs)
+	assertSkippedEvents(t, actual[0].SkipInfo)
+	assertSkippedEvents(t, actual[1].SkipInfo)
 }
 
 func TestComputeCountsMultiRaceParticipationPerRace(t *testing.T) {
 	compute := NewComputeStandings()
 
 	actual := compute.Compute(&ComputeStandingsInput{
-		EventIDs: []int32{40},
+		Events: testEvents(40),
 		Bookings: []*models.BookingEntry{
 			bookingEntry(40, 401, 1, 5, "finish_pos"),
 			bookingEntry(40, 401, 2, 7, "finish_pos"),
@@ -133,15 +133,15 @@ func TestComputeCountsMultiRaceParticipationPerRace(t *testing.T) {
 		NumTop5:        1,
 		NumTop10:       1,
 	})
-	assertSkippedEvents(t, actual[0].SkipEventIDs)
-	assertSkippedEvents(t, actual[1].SkipEventIDs)
+	assertSkippedEvents(t, actual[0].SkipInfo)
+	assertSkippedEvents(t, actual[1].SkipInfo)
 }
 
 func TestComputeSkipModeAlwaysAppliesPerReference(t *testing.T) {
 	compute := NewComputeStandings()
 
 	actual := compute.Compute(&ComputeStandingsInput{
-		EventIDs: []int32{10, 20, 30},
+		Events: testEvents(10, 20, 30),
 		Bookings: []*models.BookingEntry{
 			bookingEntry(10, 100, 1, 10, "finish_pos"),
 			bookingEntry(10, 100, 2, 8, "finish_pos"),
@@ -194,15 +194,17 @@ func TestComputeSkipModeAlwaysAppliesPerReference(t *testing.T) {
 		NumTop5:        2,
 		NumTop10:       2,
 	})
-	assertSkippedEvents(t, actual[0].SkipEventIDs, 20)
-	assertSkippedEvents(t, actual[1].SkipEventIDs, 30)
+	assertSkipInfo(t, actual[0].SkipInfo, 2,
+		SkipInfoDetails{EventID: 20, EventNo: 2, Points: 2})
+	assertSkipInfo(t, actual[1].SkipInfo, 0,
+		SkipInfoDetails{EventID: 30, EventNo: 3, Points: 0})
 }
 
 func TestComputeSkipModeWhenApplicableRequiresThreshold(t *testing.T) {
 	compute := NewComputeStandings()
 
 	actual := compute.Compute(&ComputeStandingsInput{
-		EventIDs: []int32{10, 20, 30},
+		Events: testEvents(10, 20, 30),
 		Bookings: []*models.BookingEntry{
 			bookingEntry(10, 100, 1, 10, "finish_pos"),
 			bookingEntry(20, 200, 1, 2, "finish_pos"),
@@ -238,14 +240,86 @@ func TestComputeSkipModeWhenApplicableRequiresThreshold(t *testing.T) {
 		NumTop5:        3,
 		NumTop10:       3,
 	})
-	assertSkippedEvents(t, actual[0].SkipEventIDs)
+	assertSkippedEvents(t, actual[0].SkipInfo)
+}
+
+func TestComputeSkipEventsPreserveInputOrderAndEarliestTie(t *testing.T) {
+	actual := NewComputeStandings().Compute(&ComputeStandingsInput{
+		Events: []models.Event{
+			{ID: 40, SequenceNo: 4},
+			{ID: 30, SequenceNo: 3},
+			{ID: 20, SequenceNo: 2},
+			{ID: 10, SequenceNo: 1},
+		},
+		Bookings: []*models.BookingEntry{
+			bookingEntry(40, 400, 1, 7, "finish_pos"),
+			bookingEntry(30, 300, 1, 2, "finish_pos"),
+			bookingEntry(20, 200, 1, 2, "finish_pos"),
+			bookingEntry(10, 100, 1, 1, "finish_pos"),
+		},
+		ReferenceID: func(booking *models.BookingEntry) int32 {
+			return booking.DriverID.GetOrZero()
+		},
+		NumSkip:  2,
+		SkipMode: SkipModeAlways,
+	})
+
+	if len(actual) != 1 {
+		t.Fatalf("expected 1 standings entry, got %d", len(actual))
+	}
+
+	assert.Equal(t, int32(9), actual[0].StandingData.TotalPoints)
+	assertSkipInfo(t, actual[0].SkipInfo, 3,
+		SkipInfoDetails{EventID: 30, EventNo: 3, Points: 2},
+		SkipInfoDetails{EventID: 10, EventNo: 1, Points: 1})
+}
+
+func TestComputeSkipEventsRemainEmptyWhenSkippingIsDisabled(t *testing.T) {
+	tests := []struct {
+		name     string
+		numSkip  int
+		skipMode SkipModeType
+	}{
+		{
+			name:     "skip mode never",
+			numSkip:  1,
+			skipMode: SkipModeNever,
+		},
+		{
+			name:     "no configured skips",
+			numSkip:  0,
+			skipMode: SkipModeAlways,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			actual := NewComputeStandings().Compute(&ComputeStandingsInput{
+				Events: testEvents(10, 20),
+				Bookings: []*models.BookingEntry{
+					bookingEntry(10, 100, 1, 7, "finish_pos"),
+					bookingEntry(20, 200, 1, 5, "finish_pos"),
+				},
+				ReferenceID: func(booking *models.BookingEntry) int32 {
+					return booking.DriverID.GetOrZero()
+				},
+				NumSkip:  tt.numSkip,
+				SkipMode: tt.skipMode,
+			})
+
+			if len(actual) != 1 {
+				t.Fatalf("expected 1 standings entry, got %d", len(actual))
+			}
+			assert.Nil(t, actual[0].SkipInfo)
+		})
+	}
 }
 
 func TestComputeBreaksTiesByFinishPositionsThenPenaltyThenBonus(t *testing.T) {
 	compute := NewComputeStandings()
 
 	actual := compute.Compute(&ComputeStandingsInput{
-		EventIDs: []int32{10, 20},
+		Events: testEvents(10, 20),
 		Bookings: []*models.BookingEntry{
 			bookingEntry(10, 100, 1, 10, "finish_pos"),
 			bookingEntry(10, 100, 2, 10, "finish_pos"),
@@ -296,7 +370,7 @@ func TestComputeBreaksTiesByFinishPositionsThenPenaltyThenBonus(t *testing.T) {
 	})
 
 	actual = compute.Compute(&ComputeStandingsInput{
-		EventIDs: []int32{30},
+		Events: testEvents(30),
 		Bookings: []*models.BookingEntry{
 			bookingEntry(30, 300, 1, 10, "finish_pos"),
 			bookingEntry(30, 300, 1, -2, "steward_penalty"),
@@ -341,7 +415,7 @@ func TestComputeBreaksTiesByFinishPositionsThenPenaltyThenBonus(t *testing.T) {
 	})
 
 	actual = compute.Compute(&ComputeStandingsInput{
-		EventIDs: []int32{40},
+		Events: testEvents(40),
 		Bookings: []*models.BookingEntry{
 			bookingEntry(40, 400, 1, 10, "finish_pos"),
 			bookingEntry(40, 400, 1, 2, "fastest_lap"),
@@ -393,7 +467,7 @@ func TestComputeWithSkipEvents(t *testing.T) {
 	// in effect: driver 1 has 0 points if penalties are included for skip results
 	// we don't want this. Accumulated penalties should be applied at the end
 	actual := compute.Compute(&ComputeStandingsInput{
-		EventIDs: []int32{10, 20, 30},
+		Events: testEvents(10, 20, 30),
 		Bookings: []*models.BookingEntry{
 			bookingEntry(10, 100, 1, 7, "finish_pos"),
 			bookingEntry(10, 100, 1, -7, "steward_penalty"),
@@ -425,7 +499,8 @@ func TestComputeWithSkipEvents(t *testing.T) {
 	assert.Equal(t, int32(15), check.StandingData.TotalPoints, "unexpected total points")
 	assert.Equal(t, int32(0), check.StandingData.BonusPoints, "unexpected bonus points")
 	assert.Equal(t, int32(0), check.StandingData.PenaltyPoints, "unexpected penalty points")
-	assert.Equal(t, []int32{30}, check.SkipEventIDs, "wrong skip event IDs")
+	assertSkipInfo(t, check.SkipInfo, 0,
+		SkipInfoDetails{EventID: 30, EventNo: 3, Points: 0})
 
 	check = actual[1]
 	assert.Equal(t, int32(1), check.ReferenceID, "unexpected reference ID")
@@ -433,7 +508,8 @@ func TestComputeWithSkipEvents(t *testing.T) {
 	assert.Equal(t, int32(6), check.StandingData.TotalPoints, "unexpected total points")
 	assert.Equal(t, int32(0), check.StandingData.BonusPoints, "unexpected bonus points")
 	assert.Equal(t, int32(7), check.StandingData.PenaltyPoints, "unexpected penalty points")
-	assert.Equal(t, []int32{20}, check.SkipEventIDs, "wrong skip event IDs")
+	assertSkipInfo(t, check.SkipInfo, 5,
+		SkipInfoDetails{EventID: 20, EventNo: 2, Points: 5})
 }
 
 type expectation struct {
@@ -515,7 +591,7 @@ func TestComputeStandings_Compute(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			c := NewComputeStandings()
 			computeInput := &ComputeStandingsInput{
-				EventIDs: tt.input.eventIDs,
+				Events: testEvents(tt.input.eventIDs...),
 				Bookings: []*models.BookingEntry{
 					bookingEntry(10, 100, 1, 7, "finish_pos"),
 					bookingEntry(10, 100, 1, -7, "steward_penalty"),
@@ -552,7 +628,7 @@ func assertComputeStanding(t *testing.T, standing *ComputedStanding, expected ex
 		check.StandingData.PenaltyPoints,
 		"unexpected penalty points",
 	)
-	assert.Equal(t, expected.skipEvents, check.SkipEventIDs, "wrong skip event IDs")
+	assertSkippedEvents(t, check.SkipInfo, expected.skipEvents...)
 }
 
 // this is used for debugging single test cases
@@ -564,7 +640,7 @@ func TestComputeWithSingleDriver(t *testing.T) {
 	// in effect: driver 1 has 0 points if penalties are included for skip results
 	// we don't want this. Accumulated penalties should be applied at the end
 	actual := compute.Compute(&ComputeStandingsInput{
-		EventIDs: []int32{10, 20, 30},
+		Events: testEvents(10, 20, 30),
 		Bookings: []*models.BookingEntry{
 			bookingEntry(10, 100, 1, 7, "finish_pos"),
 			bookingEntry(10, 100, 1, -7, "steward_penalty"),
@@ -591,7 +667,7 @@ func TestComputeWithSingleDriver(t *testing.T) {
 	assert.Equal(t, int32(5), check.StandingData.TotalPoints, "unexpected total points")
 	assert.Equal(t, int32(0), check.StandingData.BonusPoints, "unexpected bonus points")
 	assert.Equal(t, int32(8), check.StandingData.PenaltyPoints, "unexpected penalty points")
-	assert.Equal(t, []int32{20}, check.SkipEventIDs, "wrong skip event IDs")
+	assertSkippedEvents(t, check.SkipInfo, 20)
 }
 
 func TestComputeSkipAffectingPenalty(t *testing.T) {
@@ -600,7 +676,7 @@ func TestComputeSkipAffectingPenalty(t *testing.T) {
 		Val: json.RawMessage(`{"Version":1,"Data":{"AffectsSkipCalc":true}}`),
 	}
 	actual := NewComputeStandings().Compute(&ComputeStandingsInput{
-		EventIDs: []int32{10, 20, 30},
+		Events: testEvents(10, 20, 30),
 		Bookings: []*models.BookingEntry{
 			bookingEntry(10, 100, 1, 7, "finish_pos"),
 			affecting,
@@ -620,7 +696,8 @@ func TestComputeSkipAffectingPenalty(t *testing.T) {
 	}
 	check := actual[0]
 	// event 10 has raw 0 and is skipped; the other penalty is applied at the end
-	assert.Equal(t, []int32{10}, check.SkipEventIDs, "wrong skip event IDs")
+	assertSkipInfo(t, check.SkipInfo, 0,
+		SkipInfoDetails{EventID: 10, EventNo: 1, Points: 0})
 	assert.Equal(t, int32(10), check.StandingData.TotalPoints, "unexpected total points")
 	assert.Equal(t, int32(8), check.StandingData.PenaltyPoints, "unexpected penalty points")
 }
@@ -658,6 +735,17 @@ func bookingEntry(
 		SourceType: mytypes.SourceType(sourceType),
 		Points:     points,
 	}
+}
+
+func testEvents(eventIDs ...int32) []models.Event {
+	events := make([]models.Event, len(eventIDs))
+	for index, eventID := range eventIDs {
+		events[index] = models.Event{
+			ID:         eventID,
+			SequenceNo: int32(index + 1),
+		}
+	}
+	return events
 }
 
 func assertStanding(
@@ -755,10 +843,23 @@ func assertStanding(
 
 func assertSkippedEvents(
 	t *testing.T,
-	actual []int32,
+	skipInfo *SkipInfo,
 	expected ...int32,
 ) {
 	t.Helper()
+
+	if len(expected) == 0 {
+		assert.Nil(t, skipInfo)
+		return
+	}
+	if skipInfo == nil {
+		t.Fatal("expected skip info")
+	}
+
+	actual := make([]int32, len(skipInfo.Details))
+	for index, detail := range skipInfo.Details {
+		actual[index] = detail.EventID
+	}
 
 	if len(actual) != len(expected) {
 		t.Fatalf(
@@ -778,4 +879,19 @@ func assertSkippedEvents(
 			)
 		}
 	}
+}
+
+func assertSkipInfo(
+	t *testing.T,
+	actual *SkipInfo,
+	totalPoints int32,
+	details ...SkipInfoDetails,
+) {
+	t.Helper()
+
+	if actual == nil {
+		t.Fatal("expected skip info")
+	}
+	assert.Equal(t, totalPoints, actual.TotalPoints)
+	assert.Equal(t, details, actual.Details)
 }

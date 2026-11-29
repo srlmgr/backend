@@ -11,12 +11,12 @@ import (
 type (
 	StandingsType int
 	Standing      struct {
-		Type            StandingsType
-		ReferenceID     int
-		CarClassID      int
-		EventID         int
-		Data            *standings.StandingData
-		DroppedEventIDs []int
+		Type        StandingsType
+		ReferenceID int
+		CarClassID  int
+		EventID     int
+		Data        *standings.StandingData
+		SkipInfo    *standings.SkipInfo
 	}
 	StandingsContainer struct {
 		Season    *models.Season

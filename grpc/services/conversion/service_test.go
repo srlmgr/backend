@@ -13,6 +13,8 @@ import (
 
 	"github.com/srlmgr/backend/db/models"
 	mytypes "github.com/srlmgr/backend/db/mytypes"
+	"github.com/srlmgr/backend/service"
+	"github.com/srlmgr/backend/service/standings"
 )
 
 func TestImportFormatsToProto(t *testing.T) {
@@ -42,6 +44,54 @@ func TestImportFormatsToProto(t *testing.T) {
 			got[2],
 			commonv1.ImportFormat_IMPORT_FORMAT_UNSPECIFIED,
 		)
+	}
+}
+
+func TestServiceStandingsToProtoSkipInfo(t *testing.T) {
+	t.Parallel()
+
+	converted := New().ServiceStandingsToProto(&service.Standing{
+		Data: &standings.StandingData{},
+		SkipInfo: &standings.SkipInfo{
+			TotalPoints: 7,
+			Details: []standings.SkipInfoDetails{
+				{EventID: 12, EventNo: 3, Points: 2},
+				{EventID: 9, EventNo: 1, Points: 5},
+			},
+		},
+	})
+
+	skipInfo := converted.GetSkipInfo()
+	if skipInfo == nil {
+		t.Fatal("expected skip info")
+	}
+	if skipInfo.GetTotalPoints() != 7 {
+		t.Fatalf("unexpected total points: got %d want 7", skipInfo.GetTotalPoints())
+	}
+	if len(skipInfo.GetDetails()) != 2 {
+		t.Fatalf("unexpected details count: got %d want 2", len(skipInfo.GetDetails()))
+	}
+	if got := skipInfo.GetDetails()[0]; got.GetEventId() != 12 ||
+		got.GetEventNo() != 3 || got.GetPoints() != 2 {
+
+		t.Fatalf("unexpected first detail: %+v", got)
+	}
+	if got := skipInfo.GetDetails()[1]; got.GetEventId() != 9 ||
+		got.GetEventNo() != 1 || got.GetPoints() != 5 {
+
+		t.Fatalf("unexpected second detail: %+v", got)
+	}
+}
+
+func TestServiceStandingsToProtoWithoutSkipInfo(t *testing.T) {
+	t.Parallel()
+
+	converted := New().ServiceStandingsToProto(&service.Standing{
+		Data: &standings.StandingData{},
+	})
+
+	if converted.GetSkipInfo() != nil {
+		t.Fatalf("expected nil skip info, got %+v", converted.GetSkipInfo())
 	}
 }
 

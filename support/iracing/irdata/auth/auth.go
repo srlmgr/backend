@@ -98,6 +98,12 @@ func (tm *TokenManager) Login() error {
 				log.ErrorField(refreshErr))
 			return tm.doLoginAndSetupRefresh()
 		}
+		// doRefresh might not report an error but can't get a new access token
+		// with the stored refresh token
+		if tm.token.AccessToken == "" {
+			tm.log.Debug("no access token after refresh, try to login with credentials")
+			return tm.doLoginAndSetupRefresh()
+		}
 		tm.log.Info("successfully refreshed access token")
 		tm.setupTokenRefresh()
 		return nil

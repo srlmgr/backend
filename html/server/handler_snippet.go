@@ -238,6 +238,10 @@ func snippetStandings(
 	var data *model.SeasonStandingsContainer
 	var err error
 
+	if req.View == model.ViewPrimary && req.Subview == "" {
+		req.Subview = model.SubViewPrimSkip
+	}
+
 	skipMode := svcStandings.SkipModeAlways
 	switch req.Subview {
 	case model.SubViewPrimSkip:
@@ -328,7 +332,11 @@ func snippetResultsOverview(
 		classID = classes[0].ID
 	}
 
-	data, err := s.GetResultsOverview(r.Context(), req.SeasonID, classID)
+	skipMode := svcStandings.SkipModeNever
+	if req.Subview == model.SubViewPrimSkip {
+		skipMode = svcStandings.SkipModeAlways
+	}
+	data, err := s.GetResultsOverview(r.Context(), req.SeasonID, classID, skipMode)
 	if err != nil {
 		return nil, fmt.Errorf("load results overview: %w", err)
 	}
@@ -352,9 +360,9 @@ func snippetResultsOverview(
 	case model.ViewSecondaryOverview:
 		return wrapper(resultsoverview.SecondaryOverview(data)), nil
 	case model.ViewPrimaryOverview:
-		return wrapper(resultsoverview.PrimaryOverview(data)), nil
+		return wrapper(resultsoverview.PrimaryOverviewSnippet(data)), nil
 	default:
-		return wrapper(resultsoverview.PrimaryOverview(data)), nil
+		return wrapper(resultsoverview.PrimaryOverviewSnippet(data)), nil
 	}
 }
 

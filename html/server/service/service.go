@@ -46,6 +46,7 @@ type (
 		GetResultsOverview(
 			ctx context.Context,
 			seasonID, classID int,
+			skipMode svcStandings.SkipModeType,
 		) (*model.SeasonResultsOverviewContainer, error)
 	}
 	serviceImpl struct {
