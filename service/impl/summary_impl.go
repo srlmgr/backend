@@ -226,7 +226,8 @@ func (s *summaryImpl) summaryByPrimary(
 	summaries := make([]*summary.SummaryEntry, 0)
 	for k, v := range work {
 		rawPoints := lo.SumBy(v, s.pointCat(func(p points.PointPolicyType) bool {
-			return p == points.PointPolicyFinishPos
+			return p == points.PointPolicyFinishPos ||
+				p == points.PointPolicyLegacyPoints
 		}))
 
 		bonusPoints := lo.SumBy(v, s.pointCat(func(p points.PointPolicyType) bool {

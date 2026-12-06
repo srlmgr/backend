@@ -8,6 +8,40 @@ import (
 	"testing"
 )
 
+func TestLegacyPointPolicies(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		sourceType     string
+		raw            bool
+		bonus          bool
+		stewardPenalty bool
+	}{
+		{sourceType: "legacy_points", raw: true},
+		{sourceType: "legacy_bonus_points", bonus: true},
+		{sourceType: "legacy_penalty_points", stewardPenalty: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.sourceType, func(t *testing.T) {
+			var policy PointPolicyType
+			if err := policy.UnmarshalText([]byte(tt.sourceType)); err != nil {
+				t.Fatalf("UnmarshalText() error = %v", err)
+			}
+
+			if tt.raw && policy != PointPolicyLegacyPoints {
+				t.Fatalf("policy = %v, want legacy points", policy)
+			}
+			if got := policy.IsBonus(); got != tt.bonus {
+				t.Fatalf("IsBonus() = %v, want %v", got, tt.bonus)
+			}
+			if got := policy.IsStewardPenalty(); got != tt.stewardPenalty {
+				t.Fatalf("IsStewardPenalty() = %v, want %v", got, tt.stewardPenalty)
+			}
+		})
+	}
+}
+
 type outputSnapshot struct {
 	refID   int32
 	classID int32

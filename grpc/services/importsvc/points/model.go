@@ -140,6 +140,9 @@ const (
 	PointPolicyStewardPenalty
 	PointPolicyManualAdjustment
 	PointPolicyOfftracksExceeded
+	PointPolicyLegacyPoints
+	PointPolicyLegacyBonusPoints
+	PointPolicyLegacyPenaltyPoints
 )
 
 const (
@@ -152,15 +155,18 @@ const (
 var (
 	_                       Input = (*defaultInputImpl)(nil)
 	stringToPointPolicyType       = map[string]PointPolicyType{
-		"finish_pos":         PointPolicyFinishPos,
-		"fastest_lap":        PointPolicyFastestLap,
-		"least_incidents":    PointPolicyLeastIncidents,
-		"incidents_exceeded": PointPolicyIncidentsExceeded,
-		"qualification_pos":  PointPolicyQualificationPos,
-		"top_n_finishers":    PointPolicyTopNFinishers,
-		"steward_penalty":    PointPolicyStewardPenalty,
-		"manual_adjustment":  PointPolicyManualAdjustment,
-		"offtracks_exceeded": PointPolicyOfftracksExceeded,
+		"finish_pos":            PointPolicyFinishPos,
+		"fastest_lap":           PointPolicyFastestLap,
+		"least_incidents":       PointPolicyLeastIncidents,
+		"incidents_exceeded":    PointPolicyIncidentsExceeded,
+		"qualification_pos":     PointPolicyQualificationPos,
+		"top_n_finishers":       PointPolicyTopNFinishers,
+		"steward_penalty":       PointPolicyStewardPenalty,
+		"manual_adjustment":     PointPolicyManualAdjustment,
+		"offtracks_exceeded":    PointPolicyOfftracksExceeded,
+		"legacy_points":         PointPolicyLegacyPoints,
+		"legacy_bonus_points":   PointPolicyLegacyBonusPoints,
+		"legacy_penalty_points": PointPolicyLegacyPenaltyPoints,
 	}
 	pointPolicyTypeToString = func() map[PointPolicyType]string {
 		m := make(map[PointPolicyType]string)
@@ -204,7 +210,7 @@ func (p PointPolicyType) IsPenalty() bool {
 func (p PointPolicyType) IsStewardPenalty() bool {
 	//nolint:exhaustive // default case handles non-penalty policies
 	switch p {
-	case PointPolicyStewardPenalty:
+	case PointPolicyStewardPenalty, PointPolicyLegacyPenaltyPoints:
 		return true
 	default:
 		return false
@@ -229,7 +235,8 @@ func (p PointPolicyType) IsBonus() bool {
 		PointPolicyFastestLap,
 		PointPolicyLeastIncidents,
 		PointPolicyQualificationPos,
-		PointPolicyTopNFinishers:
+		PointPolicyTopNFinishers,
+		PointPolicyLegacyBonusPoints:
 		return true
 	default:
 		return false
