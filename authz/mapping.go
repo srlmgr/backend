@@ -264,6 +264,7 @@ func addImportPolicies(policies map[string]ProcedurePolicy) {
 		"GetPreprocessPreview",
 		"ApplyResultEdits",
 		"ComputeBookingEntries",
+		"ComputeTeamContributions",
 		"CleanupProcessingData",
 		"AddPenalty",
 		"UpdatePenalty",

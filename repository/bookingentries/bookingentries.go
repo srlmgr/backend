@@ -37,6 +37,10 @@ type Repository interface {
 	DeleteByID(ctx context.Context, id int32) error
 	DeleteByTeamID(ctx context.Context, teamID int32) (int64, error)
 	DeleteNonManualByEvent(ctx context.Context, eventID int32) error
+	DeleteTeamContributionsByEvent(
+		ctx context.Context,
+		eventID int32,
+	) (int64, error)
 	Create(ctx context.Context, input *models.BookingEntrySetter) (*models.BookingEntry, error)
 	CreateMany(
 		ctx context.Context,
@@ -180,6 +184,22 @@ func (r *bookingEntriesRepository) DeleteNonManualByEvent(
 		dm.Where(models.BookingEntries.Columns.IsManual.EQ(psql.Arg(false))),
 	).Exec(ctx, r.getExecutor(ctx))
 	return err
+}
+
+func (r *bookingEntriesRepository) DeleteTeamContributionsByEvent(
+	ctx context.Context,
+	eventID int32,
+) (int64, error) {
+	result, err := models.BookingEntries.Delete(
+		dm.Where(models.BookingEntries.Columns.EventID.EQ(psql.Arg(eventID))),
+		dm.Where(models.BookingEntries.Columns.TargetType.EQ(psql.Arg("team"))),
+		dm.Where(models.BookingEntries.Columns.SourceType.EQ(psql.Arg("team_contribution"))),
+		dm.Where(models.BookingEntries.Columns.IsManual.EQ(psql.Arg(false))),
+	).Exec(ctx, r.getExecutor(ctx))
+	if err != nil {
+		return 0, err
+	}
+	return result, nil
 }
 
 func (r *bookingEntriesRepository) CleanupByEventID(
