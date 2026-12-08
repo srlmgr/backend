@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stephenafamo/bob"
@@ -26,6 +27,7 @@ import (
 type Repository interface {
 	LoadByID(ctx context.Context, id int32) (*models.BookingEntry, error)
 	LoadBySeasonID(ctx context.Context, seasonID int32) ([]*models.BookingEntry, error)
+	LoadLegacyEventIDs(ctx context.Context, seasonID *int32) ([]int32, error)
 	LoadByEventID(ctx context.Context, eventID int32) ([]*models.BookingEntry, error)
 	LoadByRaceGridID(ctx context.Context, raceGridID int32) ([]*models.BookingEntry, error)
 	LoadByEventIDAndSourceType(
@@ -140,6 +142,52 @@ func (r *bookingEntriesRepository) LoadBySeasonID(
 		models.SelectJoins.BookingEntries.InnerJoin.Event,
 		models.SelectWhere.Events.SeasonID.EQ(seasonID),
 	).All(ctx, r.getExecutor(ctx))
+}
+
+func (r *bookingEntriesRepository) LoadLegacyEventIDs(
+	ctx context.Context,
+	seasonID *int32,
+) ([]int32, error) {
+	legacySourceTypes := []string{
+		"legacy_points",
+		"legacy_bonus_points",
+		"legacy_penalty_points",
+	}
+	mods := []bob.Mod[*dialect.SelectQuery]{
+		sm.Where(
+			models.BookingEntries.Columns.SourceType.EQ(
+				psql.F("ANY", psql.Arg(legacySourceTypes)),
+			),
+		),
+	}
+	if seasonID != nil {
+		mods = append(mods,
+			models.SelectJoins.BookingEntries.InnerJoin.Event,
+			models.SelectWhere.Events.SeasonID.EQ(*seasonID),
+		)
+	}
+
+	bookings, err := models.BookingEntries.Query(mods...).All(
+		ctx,
+		r.getExecutor(ctx),
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	eventIDs := make(map[int32]struct{}, len(bookings))
+	for _, booking := range bookings {
+		if booking != nil && booking.EventID != 0 {
+			eventIDs[booking.EventID] = struct{}{}
+		}
+	}
+
+	result := make([]int32, 0, len(eventIDs))
+	for eventID := range eventIDs {
+		result = append(result, eventID)
+	}
+	slices.Sort(result)
+	return result, nil
 }
 
 func (r *bookingEntriesRepository) LoadByEventIDAndSourceType(

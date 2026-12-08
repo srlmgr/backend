@@ -2,6 +2,7 @@ package importsvc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -9,16 +10,18 @@ import (
 	connect "connectrpc.com/connect/v2"
 	"github.com/aarondl/opt/omit"
 	"github.com/aarondl/opt/omitnull"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/srlmgr/backend/db/models"
 	mytypes "github.com/srlmgr/backend/db/mytypes"
 	"github.com/srlmgr/backend/grpc/services/importsvc/points"
-	"go.opentelemetry.io/otel/codes"
-	"go.opentelemetry.io/otel/trace"
 )
 
 // ComputeTeamContributions replaces generated team-contribution entries for
-// an event without changing primary or manual booking entries.
+// event, season, or all-event scope without changing primary or manual entries.
+//
+//nolint:whitespace,funlen // editor/linter issue
 func (s *service) ComputeTeamContributions(
 	ctx context.Context,
 	req *importv1.ComputeTeamContributionsRequest,
@@ -30,24 +33,165 @@ func (s *service) ComputeTeamContributions(
 		return nil, connect.NewError(connect.CodeInvalidArgument, "request is required")
 	}
 
-	eventID := int32(req.GetEventId())
-	if eventID == 0 {
+	eventIDs, err := s.resolveTeamContributionEventIDs(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+
+	if req.HasEventId() {
+		createdEntries, err := s.computeTeamContributions(ctx, eventIDs[0])
+		if err != nil {
+			l.Error("failed to compute team contributions")
+			trace.SpanFromContext(ctx).
+				SetStatus(codes.Error, "failed to compute team contributions")
+			return nil, s.teamContributionsConnectError(err)
+		}
+		trace.SpanFromContext(ctx).SetStatus(codes.Ok, "team contributions computed")
+		return &importv1.ComputeTeamContributionsResponse{
+			CreatedEntries: createdEntries,
+			Results: []*importv1.TeamContributionsResult{
+				{
+					EventId:        uint32(eventIDs[0]),
+					CreatedEntries: createdEntries,
+				},
+			},
+		}, nil
+	}
+
+	results := make([]*importv1.TeamContributionsResult, 0, len(eventIDs))
+	for _, eventID := range eventIDs {
+		createdEntries, err := s.computeTeamContributions(ctx, eventID)
+		result := &importv1.TeamContributionsResult{
+			EventId:        uint32(eventID),
+			CreatedEntries: createdEntries,
+		}
+		if err != nil {
+			result.Error = err.Error()
+		}
+		results = append(results, result)
+	}
+
+	trace.SpanFromContext(ctx).SetStatus(codes.Ok, "team contributions computed")
+	return &importv1.ComputeTeamContributionsResponse{
+		Results: results,
+	}, nil
+}
+
+//nolint:whitespace // editor/linter issue
+func (s *service) resolveTeamContributionEventIDs(
+	ctx context.Context,
+	req *importv1.ComputeTeamContributionsRequest,
+) ([]int32, error) {
+	switch req.WhichScope() {
+	case importv1.ComputeTeamContributionsRequest_EventId_case:
+		eventID := int32(req.GetEventId())
+		if eventID == 0 {
+			return nil, connect.NewError(
+				connect.CodeInvalidArgument,
+				"event_id must not be zero",
+			)
+		}
+		return []int32{eventID}, nil
+
+	case importv1.ComputeTeamContributionsRequest_SeasonId_case:
+		return s.resolveSeasonTeamContributionEventIDs(ctx, int32(req.GetSeasonId()))
+
+	case importv1.ComputeTeamContributionsRequest_AllEvents_case:
+		if !req.GetAllEvents() {
+			return nil, connect.NewError(
+				connect.CodeInvalidArgument,
+				"all_events must be true",
+			)
+		}
+		return s.resolveAllTeamContributionEventIDs(ctx)
+
+	case importv1.ComputeTeamContributionsRequest_Scope_not_set_case:
 		return nil, connect.NewError(
 			connect.CodeInvalidArgument,
-			"event_id is required",
+			"scope event_id, season_id, or all_events is required",
 		)
 	}
 
-	event, err := s.repo.Events().LoadByID(ctx, eventID)
-	if err != nil {
-		trace.SpanFromContext(ctx).SetStatus(codes.Error, "failed to load event")
-		return nil, s.conversion.ToConnectError(err)
-	}
+	return nil, connect.NewError(
+		connect.CodeInvalidArgument,
+		"scope event_id, season_id, or all_events is required",
+	)
+}
 
-	season, err := s.repo.Seasons().LoadByID(ctx, event.SeasonID)
-	if err != nil {
+//nolint:whitespace // editor/linter issue
+func (s *service) resolveSeasonTeamContributionEventIDs(
+	ctx context.Context,
+	seasonID int32,
+) ([]int32, error) {
+	if seasonID == 0 {
+		return nil, connect.NewError(
+			connect.CodeInvalidArgument,
+			"season_id must not be zero",
+		)
+	}
+	if _, err := s.repo.Seasons().LoadByID(ctx, seasonID); err != nil {
 		trace.SpanFromContext(ctx).SetStatus(codes.Error, "failed to load season")
 		return nil, s.conversion.ToConnectError(err)
+	}
+	eventIDs, err := s.repo.BookingEntries().LoadLegacyEventIDs(ctx, &seasonID)
+	if err != nil {
+		trace.SpanFromContext(ctx).SetStatus(codes.Error, "failed to load legacy events")
+		return nil, s.conversion.ToConnectError(err)
+	}
+	return eventIDs, nil
+}
+
+//nolint:whitespace // editor/linter issue
+func (s *service) resolveAllTeamContributionEventIDs(
+	ctx context.Context,
+) ([]int32, error) {
+	eventIDs, err := s.repo.BookingEntries().LoadLegacyEventIDs(ctx, nil)
+	if err != nil {
+		trace.SpanFromContext(ctx).SetStatus(codes.Error, "failed to load legacy events")
+		return nil, s.conversion.ToConnectError(err)
+	}
+	return eventIDs, nil
+}
+
+func (s *service) teamContributionsConnectError(err error) error {
+	connectErr := &connect.Error{}
+	if errors.As(err, &connectErr) {
+		return connectErr
+	}
+	return s.conversion.ToConnectError(err)
+}
+
+//nolint:whitespace // editor/linter issue
+func (s *service) computeTeamContributions(
+	ctx context.Context,
+	eventID int32,
+) (int32, error) {
+	var createdEntries int32
+	txErr := s.withTx(ctx, func(txCtx context.Context) error {
+		setters, err := s.loadTeamContributionSetters(txCtx, eventID)
+		if err != nil {
+			return err
+		}
+		return s.replaceTeamContributions(txCtx, eventID, setters, &createdEntries)
+	})
+	if txErr != nil {
+		return 0, txErr
+	}
+	return createdEntries, nil
+}
+
+//nolint:whitespace // editor/linter issue
+func (s *service) loadTeamContributionSetters(
+	ctx context.Context,
+	eventID int32,
+) ([]*models.BookingEntrySetter, error) {
+	event, err := s.repo.Events().LoadByID(ctx, eventID)
+	if err != nil {
+		return nil, err
+	}
+	season, err := s.repo.Seasons().LoadByID(ctx, event.SeasonID)
+	if err != nil {
+		return nil, err
 	}
 	if season.IsTeamBased {
 		return nil, connect.NewError(
@@ -61,56 +205,43 @@ func (s *service) ComputeTeamContributions(
 			"season does not support team standings",
 		)
 	}
-
 	bookings, err := s.repo.BookingEntries().LoadByEventID(ctx, eventID)
 	if err != nil {
-		trace.SpanFromContext(ctx).SetStatus(codes.Error, "failed to load bookings")
-		return nil, s.conversion.ToConnectError(err)
+		return nil, err
 	}
-
-	teamDrivers, err := s.repo.Queries().QueryTeamDrivers().FindBySeason(
-		ctx,
-		season.ID,
-	)
+	teamDrivers, err := s.repo.Queries().QueryTeamDrivers().FindBySeason(ctx, season.ID)
 	if err != nil {
-		trace.SpanFromContext(ctx).SetStatus(codes.Error, "failed to load team drivers")
-		return nil, s.conversion.ToConnectError(err)
+		return nil, err
 	}
-
-	setters := computeTeamContributionSetters(
+	return computeTeamContributionSetters(
 		eventID,
 		season,
 		bookings,
 		teamDrivers,
 		s.execUser(ctx),
-	)
+	), nil
+}
 
-	var createdEntries int32
-	if txErr := s.withTx(ctx, func(txCtx context.Context) error {
-		if _, err := s.repo.BookingEntries().
-			DeleteTeamContributionsByEvent(txCtx, eventID); err != nil {
-			return err
-		}
-		if len(setters) == 0 {
-			return nil
-		}
-		created, err := s.repo.BookingEntries().CreateMany(txCtx, setters)
-		if err != nil {
-			return err
-		}
-		createdEntries = int32(len(created))
-		return nil
-	}); txErr != nil {
-		l.Error("failed to compute team contributions")
-		trace.SpanFromContext(ctx).
-			SetStatus(codes.Error, "failed to compute team contributions")
-		return nil, s.conversion.ToConnectError(txErr)
+//nolint:whitespace // editor/linter issue
+func (s *service) replaceTeamContributions(
+	ctx context.Context,
+	eventID int32,
+	setters []*models.BookingEntrySetter,
+	createdEntries *int32,
+) error {
+	if _, err := s.repo.BookingEntries().
+		DeleteTeamContributionsByEvent(ctx, eventID); err != nil {
+		return err
 	}
-
-	trace.SpanFromContext(ctx).SetStatus(codes.Ok, "team contributions computed")
-	return &importv1.ComputeTeamContributionsResponse{
-		CreatedEntries: createdEntries,
-	}, nil
+	if len(setters) == 0 {
+		return nil
+	}
+	created, err := s.repo.BookingEntries().CreateMany(ctx, setters)
+	if err != nil {
+		return err
+	}
+	*createdEntries = int32(len(created))
+	return nil
 }
 
 type teamContributionData struct {
@@ -120,6 +251,7 @@ type teamContributionData struct {
 	points   int32
 }
 
+//nolint:whitespace,gocyclo,funlen // complex tasks to do
 func computeTeamContributionSetters(
 	eventID int32,
 	season *models.Season,
@@ -154,6 +286,7 @@ func computeTeamContributionSetters(
 		if booking == nil ||
 			booking.TargetType != mytypes.TargetType("driver") ||
 			!booking.DriverID.IsValue() {
+
 			continue
 		}
 

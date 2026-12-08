@@ -1,13 +1,70 @@
+//nolint:whitespace,funlen // testcode
 package importsvc
 
 import (
+	"context"
+	"errors"
 	"testing"
 
+	importv1 "buf.build/gen/go/srlmgr/api/protocolbuffers/go/backend/import/v1"
+	connect "connectrpc.com/connect/v2"
 	"github.com/aarondl/opt/null"
 
 	"github.com/srlmgr/backend/db/models"
 	mytypes "github.com/srlmgr/backend/db/mytypes"
+	"github.com/srlmgr/backend/log"
 )
+
+func TestComputeTeamContributionsRejectsInvalidScopes(t *testing.T) {
+	t.Parallel()
+
+	svc := &service{logger: log.New()}
+	tests := []struct {
+		name string
+		req  *importv1.ComputeTeamContributionsRequest
+	}{
+		{name: "missing request"},
+		{
+			name: "missing scope",
+			req:  &importv1.ComputeTeamContributionsRequest{},
+		},
+		{
+			name: "zero event id",
+			req: &importv1.ComputeTeamContributionsRequest{
+				Scope: &importv1.ComputeTeamContributionsRequest_EventId{},
+			},
+		},
+		{
+			name: "zero season id",
+			req: &importv1.ComputeTeamContributionsRequest{
+				Scope: &importv1.ComputeTeamContributionsRequest_SeasonId{},
+			},
+		},
+		{
+			name: "all events false",
+			req: &importv1.ComputeTeamContributionsRequest{
+				Scope: &importv1.ComputeTeamContributionsRequest_AllEvents{},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := svc.ComputeTeamContributions(context.Background(), tt.req)
+			if err == nil {
+				t.Fatal("expected invalid argument error")
+			}
+			var connectErr *connect.Error
+			if !errors.As(err, &connectErr) {
+				t.Fatalf("error = %T, want *connect.Error", err)
+			}
+			if connectErr.Code() != connect.CodeInvalidArgument {
+				t.Fatalf("error code = %v, want %v", connectErr.Code(), connect.CodeInvalidArgument)
+			}
+		})
+	}
+}
 
 func TestComputeTeamContributionSettersUsesLegacyAndTopN(t *testing.T) {
 	t.Parallel()
