@@ -23,6 +23,33 @@ func (p testParticipation) RaceGridID() int32     { return p.raceGridID }
 func (p testParticipation) ReferenceID() int32    { return p.referenceID }
 func (p testParticipation) FinishPosition() int32 { return p.finishPosition }
 
+func TestComputeHandlesLegacyBookingTypes(t *testing.T) {
+	compute := NewComputeStandings()
+
+	actual := compute.Compute(&ComputeStandingsInput{
+		Events: testEvents(10),
+		Bookings: []*models.BookingEntry{
+			bookingEntry(10, 100, 1, 20, "legacy_points"),
+			bookingEntry(10, 100, 1, 5, "legacy_bonus_points"),
+			bookingEntry(10, 100, 1, -3, "legacy_penalty_points"),
+		},
+		ReferenceID: func(booking *models.BookingEntry) int32 {
+			return booking.DriverID.GetOrZero()
+		},
+	})
+
+	if len(actual) != 1 {
+		t.Fatalf("expected 1 standings entry, got %d", len(actual))
+	}
+	assertComputedStanding(t, actual[0], 1, &StandingData{
+		Position:       1,
+		TotalPoints:    22,
+		BonusPoints:    5,
+		PenaltyPoints:  3,
+		NumPenaltyFree: 0,
+	})
+}
+
 func TestComputeCarriesStandingsAcrossMissingEvents(t *testing.T) {
 	compute := NewComputeStandings()
 

@@ -150,6 +150,18 @@ func (r *cachedRepository) DeleteNonManualByEvent(
 }
 
 //nolint:whitespace // editor/linter issue
+func (r *cachedRepository) DeleteTeamContributionsByEvent(
+	ctx context.Context, eventID int32,
+) (int64, error) {
+	num, err := r.Repository.DeleteTeamContributionsByEvent(ctx, eventID)
+	if err != nil {
+		return 0, err
+	}
+	r.byIDType.DeleteAndPublish(ctx, cache.NewCompositeKey(cache.IDEvent, eventID))
+	return num, nil
+}
+
+//nolint:whitespace // editor/linter issue
 func (r *cachedRepository) CleanupByEventID(
 	ctx context.Context, eventID int32, includeManuals bool,
 ) error {

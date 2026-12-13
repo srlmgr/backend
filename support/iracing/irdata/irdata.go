@@ -197,8 +197,9 @@ func (i *IrData) Get(uri string) ([]byte, error) {
 func (i *IrData) resolveChunks(body []byte) ([]byte, error) {
 	var ci chunkInfo
 	var raw map[string]interface{}
+	//nolint:nilerr // by design, ignore unmarshal errors and return body as is
 	if err := json.Unmarshal(body, &raw); err != nil {
-		return body, err
+		return body, nil
 	}
 
 	if raw["chunk_info"] == nil {

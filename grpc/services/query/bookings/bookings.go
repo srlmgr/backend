@@ -218,6 +218,12 @@ func toBookingSourceType(sourceType mytypes.SourceType) commonv1.BookingSourceTy
 		return commonv1.BookingSourceType_BOOKING_SOURCE_TYPE_TEAM_CONTRIBUTION
 	case "steward_penalty":
 		return commonv1.BookingSourceType_BOOKING_SOURCE_TYPE_STEWARD_PENALTY
+	case "legacy_points":
+		return commonv1.BookingSourceType_BOOKING_SOURCE_TYPE_LEGACY_POINTS
+	case "legacy_bonus_points":
+		return commonv1.BookingSourceType_BOOKING_SOURCE_TYPE_LEGACY_BONUS_POINTS
+	case "legacy_penalty_points":
+		return commonv1.BookingSourceType_BOOKING_SOURCE_TYPE_LEGACY_PENALTY_POINTS
 	default:
 		return commonv1.BookingSourceType_BOOKING_SOURCE_TYPE_UNSPECIFIED
 	}
