@@ -267,6 +267,15 @@ var ResultEntries = Table[
 			Generated: false,
 			AutoIncr:  false,
 		},
+		SimulationState: column{
+			Name:      "simulation_state",
+			DBType:    "text",
+			Default:   "'unspecified'::text",
+			Comment:   "",
+			Nullable:  false,
+			Generated: false,
+			AutoIncr:  false,
+		},
 	},
 	Indexes: resultEntryIndexes{
 		ResultEntriesPkey: index{
@@ -542,6 +551,14 @@ var ResultEntries = Table[
 			},
 			Expression: "((quali_lap_time_ms IS NULL) OR (quali_lap_time_ms > 0))",
 		},
+		ResultEntriesSimulationStateCheck: check{
+			constraint: constraint{
+				Name:    "result_entries_simulation_state_check",
+				Columns: []string{"simulation_state"},
+				Comment: "",
+			},
+			Expression: "(simulation_state = ANY (ARRAY['unspecified'::text, 'finished'::text, 'dnf'::text, 'dq'::text, 'dns'::text]))",
+		},
 		ResultEntriesStateCheck: check{
 			constraint: constraint{
 				Name:    "result_entries_state_check",
@@ -591,11 +608,12 @@ type resultEntryColumns struct {
 	CreatedBy         column
 	UpdatedBy         column
 	Offtracks         column
+	SimulationState   column
 }
 
 func (c resultEntryColumns) AsSlice() []column {
 	return []column{
-		c.ID, c.FrontendID, c.RaceGridID, c.DriverID, c.TeamID, c.CarModelVariantID, c.CarClassID, c.RawCarName, c.RawDriverName, c.RawTeamName, c.CarNumber, c.IsGuestStarter, c.TeamDrivers, c.StartPosition, c.FinishPosition, c.LapsCompleted, c.QualiLapTimeMS, c.FastestLapTimeMS, c.TotalTimeMS, c.Incidents, c.State, c.AdminNotes, c.LockedAt, c.CreatedAt, c.UpdatedAt, c.CreatedBy, c.UpdatedBy, c.Offtracks,
+		c.ID, c.FrontendID, c.RaceGridID, c.DriverID, c.TeamID, c.CarModelVariantID, c.CarClassID, c.RawCarName, c.RawDriverName, c.RawTeamName, c.CarNumber, c.IsGuestStarter, c.TeamDrivers, c.StartPosition, c.FinishPosition, c.LapsCompleted, c.QualiLapTimeMS, c.FastestLapTimeMS, c.TotalTimeMS, c.Incidents, c.State, c.AdminNotes, c.LockedAt, c.CreatedAt, c.UpdatedAt, c.CreatedBy, c.UpdatedBy, c.Offtracks, c.SimulationState,
 	}
 }
 
@@ -647,12 +665,13 @@ type resultEntryChecks struct {
 	ResultEntriesIncidentsCheck        check
 	ResultEntriesLapsCompletedCheck    check
 	ResultEntriesQualiLapTimeMSCheck   check
+	ResultEntriesSimulationStateCheck  check
 	ResultEntriesStateCheck            check
 	ResultEntriesTotalTimeMSCheck      check
 }
 
 func (c resultEntryChecks) AsSlice() []check {
 	return []check{
-		c.ResultEntriesFastestLapTimeMSCheck, c.ResultEntriesIncidentsCheck, c.ResultEntriesLapsCompletedCheck, c.ResultEntriesQualiLapTimeMSCheck, c.ResultEntriesStateCheck, c.ResultEntriesTotalTimeMSCheck,
+		c.ResultEntriesFastestLapTimeMSCheck, c.ResultEntriesIncidentsCheck, c.ResultEntriesLapsCompletedCheck, c.ResultEntriesQualiLapTimeMSCheck, c.ResultEntriesSimulationStateCheck, c.ResultEntriesStateCheck, c.ResultEntriesTotalTimeMSCheck,
 	}
 }

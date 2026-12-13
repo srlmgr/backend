@@ -66,13 +66,14 @@ func (r *Resolver) ResolveInput(inp *ParsedImportPayload) (*Result, error) {
 			return nil, fmt.Errorf("resolve input: result row %d is nil", i)
 		}
 		entry := &models.ResultEntry{
-			FinishPosition: int32(row.FinPos),
-			LapsCompleted:  int32(row.Laps),
-			StartPosition:  null.From(int32(row.StartPos)),
-			RawCarName:     null.From(row.Car),
-			CarNumber:      null.From(row.CarNumber),
-			Incidents:      null.From(int32(row.Incidents)),
-			Offtracks:      int32(row.Offtracks),
+			FinishPosition:  int32(row.FinPos),
+			LapsCompleted:   int32(row.Laps),
+			StartPosition:   null.From(int32(row.StartPos)),
+			RawCarName:      null.From(row.Car),
+			CarNumber:       null.From(row.CarNumber),
+			Incidents:       null.From(int32(row.Incidents)),
+			Offtracks:       int32(row.Offtracks),
+			SimulationState: row.SimulationState,
 		}
 		if r.epi.Season.IsTeamBased {
 			entry.RawTeamName = null.From(row.Name)

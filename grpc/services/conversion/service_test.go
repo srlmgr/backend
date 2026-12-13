@@ -47,6 +47,64 @@ func TestImportFormatsToProto(t *testing.T) {
 	}
 }
 
+func TestResultEntryToResultEntrySimulationState(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		state string
+		want  commonv1.ResultEntrySimulationState
+	}{
+		{
+			name:  "finished",
+			state: ResultSimulationStateFinished,
+			want:  commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_FINISHED,
+		},
+		{
+			name:  "dnf",
+			state: ResultSimulationStateDNF,
+			want:  commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DNF,
+		},
+		{
+			name:  "disqualified",
+			state: ResultSimulationStateDQ,
+			want:  commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DQ,
+		},
+		{
+			name:  "did not start",
+			state: ResultSimulationStateDNS,
+			want:  commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DNS,
+		},
+		{
+			name:  "unspecified",
+			state: ResultSimulationStateUnspecified,
+			want:  commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_UNSPECIFIED,
+		},
+		{
+			name:  "unknown",
+			state: "unknown",
+			want:  commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_UNSPECIFIED,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := New().ResultEntryToResultEntry(&models.ResultEntry{
+				SimulationState: tt.state,
+			})
+			if got.GetSimulationState() != tt.want {
+				t.Fatalf(
+					"unexpected simulation state: got %v want %v",
+					got.GetSimulationState(),
+					tt.want,
+				)
+			}
+		})
+	}
+}
+
 func TestServiceStandingsToProtoSkipInfo(t *testing.T) {
 	t.Parallel()
 

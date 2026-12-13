@@ -257,6 +257,23 @@ func TestCheckConstraintErrors(t *testing.T) {
 			t.Fatal("expected ErrCheckResultEntriesQualiLapTimeMsCheck.Is not to match different constraint")
 		}
 	})
+	t.Run("ResultEntry_ErrCheckResultEntriesSimulationStateCheck", func(t *testing.T) {
+		matchingErr := newCheckErr("23514", "result_entries_simulation_state_check")
+		if !errors.Is(ResultEntryErrors.ErrCheckResultEntriesSimulationStateCheck, matchingErr) {
+			t.Fatalf("expected ErrCheckResultEntriesSimulationStateCheck to match constraint %q", "result_entries_simulation_state_check")
+		}
+		if !ResultEntryErrors.ErrCheckResultEntriesSimulationStateCheck.Is(matchingErr) {
+			t.Fatalf("expected ErrCheckResultEntriesSimulationStateCheck.Is to match constraint %q", "result_entries_simulation_state_check")
+		}
+
+		nonMatchingErr := newCheckErr("23514", "other_constraint")
+		if errors.Is(ResultEntryErrors.ErrCheckResultEntriesSimulationStateCheck, nonMatchingErr) {
+			t.Fatal("expected ErrCheckResultEntriesSimulationStateCheck not to match different constraint")
+		}
+		if ResultEntryErrors.ErrCheckResultEntriesSimulationStateCheck.Is(nonMatchingErr) {
+			t.Fatal("expected ErrCheckResultEntriesSimulationStateCheck.Is not to match different constraint")
+		}
+	})
 	t.Run("ResultEntry_ErrCheckResultEntriesStateCheck", func(t *testing.T) {
 		matchingErr := newCheckErr("23514", "result_entries_state_check")
 		if !errors.Is(ResultEntryErrors.ErrCheckResultEntriesStateCheck, matchingErr) {

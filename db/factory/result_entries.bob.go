@@ -67,6 +67,7 @@ type ResultEntryTemplate struct {
 	CreatedBy         func() string
 	UpdatedBy         func() string
 	Offtracks         func() int32
+	SimulationState   func() string
 
 	r resultEntryR
 	f *Factory
@@ -266,6 +267,10 @@ func (o ResultEntryTemplate) BuildSetter() *models.ResultEntrySetter {
 		val := o.Offtracks()
 		m.Offtracks = omit.From(val)
 	}
+	if o.SimulationState != nil {
+		val := o.SimulationState()
+		m.SimulationState = omit.From(val)
+	}
 
 	return m
 }
@@ -371,6 +376,9 @@ func (o ResultEntryTemplate) Build() *models.ResultEntry {
 	}
 	if o.Offtracks != nil {
 		m.Offtracks = o.Offtracks()
+	}
+	if o.SimulationState != nil {
+		m.SimulationState = o.SimulationState()
 	}
 
 	o.setModelRels(m)
@@ -654,6 +662,7 @@ func (m resultEntryMods) RandomizeAllColumns(f *faker.Faker) ResultEntryMod {
 		ResultEntryMods.RandomCreatedBy(f),
 		ResultEntryMods.RandomUpdatedBy(f),
 		ResultEntryMods.RandomOfftracks(f),
+		ResultEntryMods.RandomSimulationState(f),
 	}
 }
 
@@ -1873,6 +1882,37 @@ func (m resultEntryMods) RandomOfftracks(f *faker.Faker) ResultEntryMod {
 	return ResultEntryModFunc(func(_ context.Context, o *ResultEntryTemplate) {
 		o.Offtracks = func() int32 {
 			return random_int32(f)
+		}
+	})
+}
+
+// Set the model columns to this value
+func (m resultEntryMods) SimulationState(val string) ResultEntryMod {
+	return ResultEntryModFunc(func(_ context.Context, o *ResultEntryTemplate) {
+		o.SimulationState = func() string { return val }
+	})
+}
+
+// Set the Column from the function
+func (m resultEntryMods) SimulationStateFunc(f func() string) ResultEntryMod {
+	return ResultEntryModFunc(func(_ context.Context, o *ResultEntryTemplate) {
+		o.SimulationState = f
+	})
+}
+
+// Clear any values for the column
+func (m resultEntryMods) UnsetSimulationState() ResultEntryMod {
+	return ResultEntryModFunc(func(_ context.Context, o *ResultEntryTemplate) {
+		o.SimulationState = nil
+	})
+}
+
+// Generates a random value for the column using the given faker
+// if faker is nil, a default faker is used
+func (m resultEntryMods) RandomSimulationState(f *faker.Faker) ResultEntryMod {
+	return ResultEntryModFunc(func(_ context.Context, o *ResultEntryTemplate) {
+		o.SimulationState = func() string {
+			return random_string(f)
 		}
 	})
 }

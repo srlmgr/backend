@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/srlmgr/backend/grpc/services/conversion"
 	processor "github.com/srlmgr/backend/grpc/services/importsvc/importer"
 )
 
@@ -46,7 +47,8 @@ func TestParseCSV(t *testing.T) {
 	if first.FinPos != 1 || first.CarID != "165" || first.TeamID != "1310137" ||
 		first.DriverID != "1310137" || first.StartPos != 2 || first.CarNumber != "2" ||
 		first.Interval != "-00.000" || first.LapsLed != 3 ||
-		first.FastestLapTime != 77561 || first.Laps != 16 || first.Incidents != 0 {
+		first.FastestLapTime != 77561 || first.Laps != 16 || first.Incidents != 0 ||
+		first.SimulationState != conversion.ResultSimulationStateFinished {
 
 		t.Fatalf("unexpected first result row: %+v", first)
 	}
@@ -121,21 +123,22 @@ func TestParseCSVTeamRace(t *testing.T) {
 	}
 	first := parsed.Results[0]
 	expectedFirst := &processor.ResultRow{
-		FinPos:         1,
-		CarID:          "128",
-		Car:            "Dallara P217",
-		TeamID:         "-14503",
-		DriverID:       "-14503",
-		Name:           "Single Driver",
-		StartPos:       3,
-		CarNumber:      "266",
-		Interval:       "-00.000",
-		LapsLed:        47,
-		QualiLapTime:   -1,
-		TotalTime:      7208592,
-		FastestLapTime: 88744,
-		Laps:           79,
-		Incidents:      12,
+		FinPos:          1,
+		CarID:           "128",
+		Car:             "Dallara P217",
+		TeamID:          "-14503",
+		DriverID:        "-14503",
+		Name:            "Single Driver",
+		StartPos:        3,
+		CarNumber:       "266",
+		Interval:        "-00.000",
+		LapsLed:         47,
+		QualiLapTime:    -1,
+		TotalTime:       7208592,
+		FastestLapTime:  88744,
+		Laps:            79,
+		Incidents:       12,
+		SimulationState: conversion.ResultSimulationStateFinished,
 		TeamDrivers: []*processor.TeamDriver{
 			{
 				DriverID:       "118646",
@@ -151,22 +154,22 @@ func TestParseCSVTeamRace(t *testing.T) {
 	}
 	second := parsed.Results[1]
 	expectedSecond := &processor.ResultRow{
-		FinPos:         2,
-		CarID:          "169",
-		Car:            "Porsche 911 GT3 R (992)",
-		TeamID:         "-452610",
-		DriverID:       "-452610",
-		Name:           "Multiple Drivers",
-		StartPos:       27,
-		CarNumber:      "363",
-		Interval:       "-4 L",
-		LapsLed:        0,
-		QualiLapTime:   -1,
-		TotalTime:      7252875,
-		FastestLapTime: 93294,
-		Laps:           75,
-		Incidents:      14,
-
+		FinPos:          2,
+		CarID:           "169",
+		Car:             "Porsche 911 GT3 R (992)",
+		TeamID:          "-452610",
+		DriverID:        "-452610",
+		Name:            "Multiple Drivers",
+		StartPos:        27,
+		CarNumber:       "363",
+		Interval:        "-4 L",
+		LapsLed:         0,
+		QualiLapTime:    -1,
+		TotalTime:       7252875,
+		FastestLapTime:  93294,
+		Laps:            75,
+		Incidents:       14,
+		SimulationState: conversion.ResultSimulationStateFinished,
 		TeamDrivers: []*processor.TeamDriver{
 			{
 				DriverID:       "1121291",

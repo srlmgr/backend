@@ -25,23 +25,24 @@ type SessionInfo struct {
 // Note: IDs are specific to the simulation and must be resolved later
 type (
 	ResultRow struct {
-		FinPos         int
-		CarID          string
-		Car            string
-		TeamID         string
-		DriverID       string
-		Name           string
-		StartPos       int
-		CarNumber      string
-		Interval       string //
-		LapsLed        int
-		QualiLapTime   int // in ms
-		TotalTime      int // in ms
-		FastestLapTime int // in ms
-		Laps           int
-		Incidents      int
-		Offtracks      int
-		TeamDrivers    []*TeamDriver // filled in team-based events
+		FinPos          int
+		CarID           string
+		Car             string
+		TeamID          string
+		DriverID        string
+		Name            string
+		StartPos        int
+		CarNumber       string
+		Interval        string //
+		LapsLed         int
+		QualiLapTime    int // in ms
+		TotalTime       int // in ms
+		FastestLapTime  int // in ms
+		Laps            int
+		Incidents       int
+		Offtracks       int
+		SimulationState string
+		TeamDrivers     []*TeamDriver // filled in team-based events
 	}
 	TeamDriver struct {
 		DriverID       string

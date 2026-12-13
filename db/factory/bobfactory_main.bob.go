@@ -1134,6 +1134,7 @@ func (f *Factory) fromExistingResultEntry(ctx context.Context, m *models.ResultE
 	o.CreatedBy = func() string { return m.CreatedBy }
 	o.UpdatedBy = func() string { return m.UpdatedBy }
 	o.Offtracks = func() int32 { return m.Offtracks }
+	o.SimulationState = func() string { return m.SimulationState }
 
 	if visited, ok := factoryVisitedCtx.Value(ctx); ok {
 		ptr := uintptr(unsafe.Pointer(m))

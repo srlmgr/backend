@@ -43,3 +43,12 @@ const (
 	ResultStateIgnore       = models.ResultEntryStateIgnore
 	ResultStateMappingError = "mapping_error"
 )
+
+// Result simulation state strings as persisted in the database.
+const (
+	ResultSimulationStateUnspecified = "unspecified"
+	ResultSimulationStateFinished    = "finished"
+	ResultSimulationStateDNF         = "dnf"
+	ResultSimulationStateDQ          = "dq"
+	ResultSimulationStateDNS         = "dns"
+)

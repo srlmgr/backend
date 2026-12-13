@@ -322,6 +322,9 @@ func buildResultEntryCreateSetter(
 		CreatedBy:      omit.From(execUser),
 		UpdatedBy:      omit.From(execUser),
 	}
+	if entry.SimulationState != "" {
+		setter.SimulationState = omit.From(entry.SimulationState)
+	}
 	if !entry.StartPosition.IsNull() {
 		setter.StartPosition = omitnull.From(entry.StartPosition.GetOr(0))
 	}

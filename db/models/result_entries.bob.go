@@ -57,6 +57,7 @@ type ResultEntry struct {
 	CreatedBy         string                        `db:"created_by" `
 	UpdatedBy         string                        `db:"updated_by" `
 	Offtracks         int32                         `db:"offtracks" `
+	SimulationState   string                        `db:"simulation_state" `
 
 	R resultEntryR `db:"-" `
 }
@@ -95,7 +96,7 @@ type resultEntryRLoaded struct {
 
 func buildResultEntryColumns(tableName string) resultEntryColumns {
 	columnsExpr := expr.NewColumnsExpr(
-		"id", "frontend_id", "race_grid_id", "driver_id", "team_id", "car_model_variant_id", "car_class_id", "raw_car_name", "raw_driver_name", "raw_team_name", "car_number", "is_guest_starter", "team_drivers", "start_position", "finish_position", "laps_completed", "quali_lap_time_ms", "fastest_lap_time_ms", "total_time_ms", "incidents", "state", "admin_notes", "locked_at", "created_at", "updated_at", "created_by", "updated_by", "offtracks",
+		"id", "frontend_id", "race_grid_id", "driver_id", "team_id", "car_model_variant_id", "car_class_id", "raw_car_name", "raw_driver_name", "raw_team_name", "car_number", "is_guest_starter", "team_drivers", "start_position", "finish_position", "laps_completed", "quali_lap_time_ms", "fastest_lap_time_ms", "total_time_ms", "incidents", "state", "admin_notes", "locked_at", "created_at", "updated_at", "created_by", "updated_by", "offtracks", "simulation_state",
 	)
 
 	if tableName != "" {
@@ -133,6 +134,7 @@ func buildResultEntryColumns(tableName string) resultEntryColumns {
 		CreatedBy:         buildResultEntryColumn(tableName, "created_by"),
 		UpdatedBy:         buildResultEntryColumn(tableName, "updated_by"),
 		Offtracks:         buildResultEntryColumn(tableName, "offtracks"),
+		SimulationState:   buildResultEntryColumn(tableName, "simulation_state"),
 	}
 }
 
@@ -167,6 +169,7 @@ type resultEntryColumns struct {
 	CreatedBy         resultEntryColumn
 	UpdatedBy         resultEntryColumn
 	Offtracks         resultEntryColumn
+	SimulationState   resultEntryColumn
 }
 
 // Alias returns the current table alias for the columns set.
@@ -240,10 +243,11 @@ type ResultEntrySetter struct {
 	CreatedBy         omit.Val[string]                  `db:"created_by" `
 	UpdatedBy         omit.Val[string]                  `db:"updated_by" `
 	Offtracks         omit.Val[int32]                   `db:"offtracks" `
+	SimulationState   omit.Val[string]                  `db:"simulation_state" `
 }
 
 func (s ResultEntrySetter) SetColumns() []string {
-	vals := make([]string, 0, 28)
+	vals := make([]string, 0, 29)
 	if s.ID.IsValue() {
 		vals = append(vals, "id")
 	}
@@ -327,6 +331,9 @@ func (s ResultEntrySetter) SetColumns() []string {
 	}
 	if s.Offtracks.IsValue() {
 		vals = append(vals, "offtracks")
+	}
+	if s.SimulationState.IsValue() {
+		vals = append(vals, "simulation_state")
 	}
 	return vals
 }
@@ -415,6 +422,9 @@ func (s ResultEntrySetter) Overwrite(t *ResultEntry) {
 	}
 	if s.Offtracks.IsValue() {
 		t.Offtracks = s.Offtracks.MustGet()
+	}
+	if s.SimulationState.IsValue() {
+		t.SimulationState = s.SimulationState.MustGet()
 	}
 }
 
@@ -564,6 +574,11 @@ func (s *ResultEntrySetter) Apply(q *dialect.InsertQuery) {
 				return psql.Raw("DEFAULT").WriteSQL(ctx, w, d, start)
 			}
 			return psql.Arg(s.Offtracks.MustGet()).WriteSQL(ctx, w, d, start)
+		}), bob.ExpressionFunc(func(ctx context.Context, w io.StringWriter, d bob.Dialect, start int) ([]any, error) {
+			if s.SimulationState.IsUnset() {
+				return psql.Raw("DEFAULT").WriteSQL(ctx, w, d, start)
+			}
+			return psql.Arg(s.SimulationState.MustGet()).WriteSQL(ctx, w, d, start)
 		}))
 }
 
@@ -572,7 +587,7 @@ func (s ResultEntrySetter) UpdateMod() bob.Mod[*dialect.UpdateQuery] {
 }
 
 func (s ResultEntrySetter) Expressions(prefix ...string) []bob.Expression {
-	exprs := make([]bob.Expression, 0, 28)
+	exprs := make([]bob.Expression, 0, 29)
 
 	if s.ID.IsValue() {
 		exprs = append(exprs, expr.Join{Sep: " = ", Exprs: []bob.Expression{
@@ -770,6 +785,13 @@ func (s ResultEntrySetter) Expressions(prefix ...string) []bob.Expression {
 		}})
 	}
 
+	if s.SimulationState.IsValue() {
+		exprs = append(exprs, expr.Join{Sep: " = ", Exprs: []bob.Expression{
+			psql.Quote(append(prefix, "simulation_state")...),
+			psql.Arg(s.SimulationState),
+		}})
+	}
+
 	return exprs
 }
 
@@ -780,7 +802,7 @@ func resultEntryScanMapper(ctx context.Context, cols []string) (scan.BeforeFunc,
 		idx int
 		dst func(o *ResultEntry) any
 	}
-	targets := make([]target, 0, 28)
+	targets := make([]target, 0, 29)
 	for i, col := range cols {
 		switch col {
 		case "id":
@@ -839,6 +861,8 @@ func resultEntryScanMapper(ctx context.Context, cols []string) (scan.BeforeFunc,
 			targets = append(targets, target{i, func(o *ResultEntry) any { return &o.UpdatedBy }})
 		case "offtracks":
 			targets = append(targets, target{i, func(o *ResultEntry) any { return &o.Offtracks }})
+		case "simulation_state":
+			targets = append(targets, target{i, func(o *ResultEntry) any { return &o.SimulationState }})
 		}
 	}
 
@@ -1544,6 +1568,7 @@ type resultEntryWhere[Q psql.Filterable] struct {
 	CreatedBy         psql.WhereMod[Q, string]
 	UpdatedBy         psql.WhereMod[Q, string]
 	Offtracks         psql.WhereMod[Q, int32]
+	SimulationState   psql.WhereMod[Q, string]
 	R                 resultEntryWhereR[Q]
 }
 
@@ -1582,6 +1607,7 @@ func buildResultEntryWhere[Q psql.Filterable](cols resultEntryColumns) resultEnt
 		CreatedBy:         psql.Where[Q, string](cols.CreatedBy.Expression),
 		UpdatedBy:         psql.Where[Q, string](cols.UpdatedBy.Expression),
 		Offtracks:         psql.Where[Q, int32](cols.Offtracks.Expression),
+		SimulationState:   psql.Where[Q, string](cols.SimulationState.Expression),
 		R:                 resultEntryWhereR[Q]{cols: cols},
 	}
 }
