@@ -26,6 +26,7 @@ type resultEntryRequest interface {
 	GetFastestLapTimeMs() int32
 	GetIncidents() int32
 	GetState() commonv1.ResultEntryState
+	GetSimulationState() commonv1.ResultEntrySimulationState
 	GetAdminNotes() string
 }
 
@@ -69,6 +70,10 @@ func (b resultEntrySetterBuilder) Build(msg resultEntryRequest) *resultEntrySett
 		setter.State = omit.From(resultStateToString(state))
 	}
 
+	if state := msg.GetSimulationState(); state != commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_UNSPECIFIED {
+		setter.SimulationState = omit.From(resultSimulationStateToString(state))
+	}
+
 	if notes := msg.GetAdminNotes(); notes != "" {
 		setter.AdminNotes = omitnull.From(notes)
 	}
@@ -85,6 +90,22 @@ func resultStateToString(state commonv1.ResultEntryState) string {
 		return conversion.ResultStateDQ
 	case commonv1.ResultEntryState_RESULT_ENTRY_STATE_IGNORE:
 		return conversion.ResultStateIgnore
+	default:
+		return ""
+	}
+}
+
+//nolint:exhaustive // unspecified is handled as unset by the command builder
+func resultSimulationStateToString(state commonv1.ResultEntrySimulationState) string {
+	switch state {
+	case commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_FINISHED:
+		return conversion.ResultSimulationStateFinished
+	case commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DNF:
+		return conversion.ResultSimulationStateDNF
+	case commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DQ:
+		return conversion.ResultSimulationStateDQ
+	case commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DNS:
+		return conversion.ResultSimulationStateDNS
 	default:
 		return ""
 	}

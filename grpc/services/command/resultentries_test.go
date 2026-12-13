@@ -31,6 +31,7 @@ func TestResultEntrySetterBuilderBuildSuccess(t *testing.T) {
 		FastestLapTimeMs:  90000,
 		Incidents:         2,
 		State:             commonv1.ResultEntryState_RESULT_ENTRY_STATE_NORMAL,
+		SimulationState:   commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DNF,
 		AdminNotes:        "test note",
 	})
 
@@ -58,8 +59,65 @@ func TestResultEntrySetterBuilderBuildSuccess(t *testing.T) {
 	if !setter.State.IsValue() || setter.State.MustGet() != conversion.ResultStateNormal {
 		t.Fatalf("unexpected state setter value: %+v", setter.State)
 	}
+
+	simulationState := setter.SimulationState
+	if !simulationState.IsValue() ||
+		simulationState.MustGet() != conversion.ResultSimulationStateDNF {
+
+		t.Fatalf("unexpected simulation_state setter value: %+v", setter.SimulationState)
+	}
 	if !setter.AdminNotes.IsValue() || setter.AdminNotes.MustGet() != "test note" {
 		t.Fatalf("unexpected admin_notes setter value: %+v", setter.AdminNotes)
+	}
+}
+
+func TestResultEntrySetterBuilderBuildSimulationStates(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		state commonv1.ResultEntrySimulationState
+		want  string
+	}{
+		{
+			name:  "finished",
+			state: commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_FINISHED,
+			want:  conversion.ResultSimulationStateFinished,
+		},
+		{
+			name:  "dnf",
+			state: commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DNF,
+			want:  conversion.ResultSimulationStateDNF,
+		},
+		{
+			name:  "dq",
+			state: commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DQ,
+			want:  conversion.ResultSimulationStateDQ,
+		},
+		{
+			name:  "dns",
+			state: commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DNS,
+			want:  conversion.ResultSimulationStateDNS,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setter := (resultEntrySetterBuilder{}).Build(&v1.CreateResultEntryRequest{
+				SimulationState: tt.state,
+			})
+
+			simulationState := setter.SimulationState
+			if !simulationState.IsValue() ||
+				simulationState.MustGet() != tt.want {
+
+				t.Fatalf(
+					"unexpected simulation_state setter: got %+v want %q",
+					setter.SimulationState,
+					tt.want,
+				)
+			}
+		})
 	}
 }
 
@@ -126,6 +184,12 @@ func TestResultEntrySetterBuilderBuildOptionalFieldsUnset(t *testing.T) {
 	if setter.State.IsValue() {
 		t.Fatalf("expected state to be unset, got: %+v", setter.State)
 	}
+	if setter.SimulationState.IsValue() {
+		t.Fatalf(
+			"expected simulation_state to be unset, got: %+v",
+			setter.SimulationState,
+		)
+	}
 	if setter.AdminNotes.IsValue() {
 		t.Fatalf("expected admin_notes to be unset, got: %+v", setter.AdminNotes)
 	}
@@ -152,6 +216,7 @@ func TestCreateResultEntrySuccess(t *testing.T) {
 		FinishingPosition: 2,
 		CompletedLaps:     20,
 		State:             commonv1.ResultEntryState_RESULT_ENTRY_STATE_NORMAL,
+		SimulationState:   commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DNS,
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -175,6 +240,13 @@ func TestCreateResultEntrySuccess(t *testing.T) {
 	if resp.GetResultEntry().GetState() != commonv1.ResultEntryState_RESULT_ENTRY_STATE_NORMAL {
 		t.Fatalf("unexpected state: got %v", resp.GetResultEntry().GetState())
 	}
+	gotSimulationState := resp.GetResultEntry().GetSimulationState()
+	if gotSimulationState != commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DNS {
+		t.Fatalf(
+			"unexpected simulation_state: got %v",
+			gotSimulationState,
+		)
+	}
 
 	// Verify the created entry has the correct user set.
 	id := int32(resp.GetResultEntry().GetId())
@@ -187,6 +259,13 @@ func TestCreateResultEntrySuccess(t *testing.T) {
 			"unexpected created/updated by values: %q / %q",
 			stored.CreatedBy,
 			stored.UpdatedBy,
+		)
+	}
+	if stored.SimulationState != conversion.ResultSimulationStateDNS {
+		t.Fatalf(
+			"unexpected simulation_state after create: got %q want %q",
+			stored.SimulationState,
+			conversion.ResultSimulationStateDNS,
 		)
 	}
 }
@@ -316,9 +395,10 @@ func TestUpdateResultEntrySuccess(t *testing.T) {
 	time.Sleep(10 * time.Millisecond)
 
 	resp, err := svc.UpdateResultEntry(ctx, &v1.UpdateResultEntryRequest{
-		ResultEntryId: uint32(initial.ID),
-		State:         commonv1.ResultEntryState_RESULT_ENTRY_STATE_DQ,
-		AdminNotes:    "disqualified for contact",
+		ResultEntryId:   uint32(initial.ID),
+		State:           commonv1.ResultEntryState_RESULT_ENTRY_STATE_DQ,
+		SimulationState: commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DNF,
+		AdminNotes:      "disqualified for contact",
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -328,6 +408,13 @@ func TestUpdateResultEntrySuccess(t *testing.T) {
 	}
 	if resp.GetResultEntry().GetState() != commonv1.ResultEntryState_RESULT_ENTRY_STATE_DQ {
 		t.Fatalf("unexpected state: got %v", resp.GetResultEntry().GetState())
+	}
+	gotSimulationState := resp.GetResultEntry().GetSimulationState()
+	if gotSimulationState != commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DNF {
+		t.Fatalf(
+			"unexpected simulation_state: got %v",
+			gotSimulationState,
+		)
 	}
 	if resp.GetResultEntry().GetAdminNotes() != "disqualified for contact" {
 		t.Fatalf("unexpected admin_notes: got %q", resp.GetResultEntry().GetAdminNotes())
@@ -352,6 +439,13 @@ func TestUpdateResultEntrySuccess(t *testing.T) {
 			"unexpected state after update: got %q want %q",
 			after.State,
 			conversion.ResultStateDQ,
+		)
+	}
+	if after.SimulationState != conversion.ResultSimulationStateDNF {
+		t.Fatalf(
+			"unexpected simulation_state after update: got %q want %q",
+			after.SimulationState,
+			conversion.ResultSimulationStateDNF,
 		)
 	}
 }

@@ -501,6 +501,57 @@ func TestPointSystemProcessorProcessPoints_MultipleClassesProcessIndependently(t
 	assertOutputSlicesEqualUnordered(t, outputs, expected)
 }
 
+func TestPointSystemProcessorProcessPoints_FinishedRace(t *testing.T) {
+	t.Parallel()
+
+	processor := &PointSystemProcessor{
+		settings: &PointSystemSettings{
+			Eligibility: EligibilitySettings{},
+		},
+	}
+	inputs := []Input{
+		NewInput(
+			WithClassID(1),
+			WithReferenceID(101),
+			WithSimulationState("finished"),
+		),
+		NewInput(
+			WithClassID(1),
+			WithReferenceID(102),
+			WithSimulationState("dnf"),
+		),
+		NewInput(
+			WithClassID(1),
+			WithReferenceID(103),
+			WithSimulationState("dns"),
+		),
+	}
+
+	outputs, err := processor.ProcessPoints(
+		inputs,
+		[]PointPolicyType{PointPolicyFinishedRace},
+		map[PointPolicyType][]PointType{
+			PointPolicyFinishedRace: {2, 3},
+		},
+		map[PointPolicyType]any{},
+	)
+	if err != nil {
+		t.Fatalf("ProcessPoints returned error: %v", err)
+	}
+
+	expected := []Output{
+		workOutput{
+			refID:   101,
+			classID: 1,
+			points:  5,
+			msg:     "finished race",
+			origin:  PointPolicyFinishedRace,
+			meta:    MetaType{Version: 1},
+		},
+	}
+	assertOutputSlicesEqualUnordered(t, outputs, expected)
+}
+
 func TestPointSystemProcessorProcessPoints_AppliesIncidentPenaltySettings(t *testing.T) {
 	t.Parallel()
 

@@ -196,6 +196,7 @@ func toBookingTargetType(targetType mytypes.TargetType) commonv1.BookingTargetTy
 	}
 }
 
+//nolint:funlen // explicit source-type mapping keeps conversions readable
 func toBookingSourceType(sourceType mytypes.SourceType) commonv1.BookingSourceType {
 	switch string(sourceType) {
 	case "manual_adjustment":
@@ -224,6 +225,8 @@ func toBookingSourceType(sourceType mytypes.SourceType) commonv1.BookingSourceTy
 		return commonv1.BookingSourceType_BOOKING_SOURCE_TYPE_LEGACY_BONUS_POINTS
 	case "legacy_penalty_points":
 		return commonv1.BookingSourceType_BOOKING_SOURCE_TYPE_LEGACY_PENALTY_POINTS
+	case "finished_race":
+		return commonv1.BookingSourceType_BOOKING_SOURCE_TYPE_FINISHED_RACE
 	default:
 		return commonv1.BookingSourceType_BOOKING_SOURCE_TYPE_UNSPECIFIED
 	}

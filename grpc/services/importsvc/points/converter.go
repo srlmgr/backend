@@ -20,6 +20,7 @@ func (c *Converter) ResultEntryToInput(re *models.ResultEntry, opts ...InputOpt)
 		WithClassID(re.CarClassID.GetOrZero()),
 		WithFinishPosition(re.FinishPosition),
 		WithQualiPosition(re.StartPosition.GetOrZero()),
+		WithSimulationState(re.SimulationState),
 		WithIsGuest(re.IsGuestStarter),
 		WithIgnored(models.IsResultEntryExcluded(re)),
 		WithIncidents(re.Incidents.GetOrZero()),
