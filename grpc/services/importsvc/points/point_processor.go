@@ -154,6 +154,12 @@ func (p *PointSystemProcessor) ProcessPoints(
 				)
 				polSettings := awardSettings[policyType]
 				ret = append(ret, worker.Process(pInput, polSettings)...)
+			case PointPolicyFinishedRace:
+				polSettings := awardSettings[policyType]
+				ret = append(
+					ret,
+					p.handleFinishedRacePolicy(lo.Clone(eligibleInputs), polSettings)...,
+				)
 			}
 		}
 		// next: apply policies on awarded position points
@@ -184,6 +190,36 @@ func (p *PointSystemProcessor) ProcessPoints(
 	}
 
 	return ret, nil
+}
+
+//nolint:whitespace // editor/linter issue
+func (p *PointSystemProcessor) handleFinishedRacePolicy(
+	inputs []Input,
+	bonuses []PointType,
+) []Output {
+	if len(bonuses) == 0 {
+		return nil
+	}
+
+	pointsForFinishedRace := PointType(0)
+	for _, bonus := range bonuses {
+		pointsForFinishedRace += bonus
+	}
+	ret := make([]Output, 0, len(inputs))
+	for _, input := range inputs {
+		if input.SimulationState() != "finished" {
+			continue
+		}
+		ret = append(ret, workOutput{
+			refID:   input.ReferenceID(),
+			classID: input.ClassID(),
+			points:  pointsForFinishedRace,
+			msg:     "finished race",
+			origin:  PointPolicyFinishedRace,
+			meta:    MetaType{Version: 1},
+		})
+	}
+	return ret
 }
 
 // uses already produced outputs from previous steps

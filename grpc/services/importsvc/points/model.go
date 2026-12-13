@@ -68,6 +68,7 @@ type (
 	Input interface {
 		FinishPosition() int32
 		QualiPosition() int32
+		SimulationState() string
 		ClassID() int32
 		DriverID() int32
 		TeamID() int32
@@ -114,19 +115,20 @@ type (
 		AffectsSkipCalc      bool
 	}
 	defaultInputImpl struct {
-		finishPosition int32
-		qualiPosition  int32
-		classID        int32
-		driverID       int32
-		teamID         int32
-		isGuest        bool
-		ignored        bool
-		incidents      int32
-		offtracks      int32
-		lapsCompleted  int32
-		fastestLap     int32
-		referenceID    int32
-		teamDriverIDs  []int32
+		finishPosition  int32
+		qualiPosition   int32
+		simulationState string
+		classID         int32
+		driverID        int32
+		teamID          int32
+		isGuest         bool
+		ignored         bool
+		incidents       int32
+		offtracks       int32
+		lapsCompleted   int32
+		fastestLap      int32
+		referenceID     int32
+		teamDriverIDs   []int32
 	}
 )
 
@@ -143,6 +145,7 @@ const (
 	PointPolicyLegacyPoints
 	PointPolicyLegacyBonusPoints
 	PointPolicyLegacyPenaltyPoints
+	PointPolicyFinishedRace
 )
 
 const (
@@ -167,6 +170,7 @@ var (
 		"legacy_points":         PointPolicyLegacyPoints,
 		"legacy_bonus_points":   PointPolicyLegacyBonusPoints,
 		"legacy_penalty_points": PointPolicyLegacyPenaltyPoints,
+		"finished_race":         PointPolicyFinishedRace,
 	}
 	pointPolicyTypeToString = func() map[PointPolicyType]string {
 		m := make(map[PointPolicyType]string)
@@ -236,7 +240,8 @@ func (p PointPolicyType) IsBonus() bool {
 		PointPolicyLeastIncidents,
 		PointPolicyQualificationPos,
 		PointPolicyTopNFinishers,
-		PointPolicyLegacyBonusPoints:
+		PointPolicyLegacyBonusPoints,
+		PointPolicyFinishedRace:
 		return true
 	default:
 		return false
@@ -261,6 +266,13 @@ func WithFinishPosition(pos int32) InputOpt {
 func WithQualiPosition(pos int32) InputOpt {
 	return func(i *defaultInputImpl) *defaultInputImpl {
 		i.qualiPosition = pos
+		return i
+	}
+}
+
+func WithSimulationState(state string) InputOpt {
+	return func(i *defaultInputImpl) *defaultInputImpl {
+		i.simulationState = state
 		return i
 	}
 }
@@ -342,16 +354,17 @@ func WithReferenceID(id int32) InputOpt {
 	}
 }
 
-func (i defaultInputImpl) FinishPosition() int32  { return i.finishPosition }
-func (i defaultInputImpl) QualiPosition() int32   { return i.qualiPosition }
-func (i defaultInputImpl) ReferenceID() int32     { return i.referenceID }
-func (i defaultInputImpl) ClassID() int32         { return i.classID }
-func (i defaultInputImpl) DriverID() int32        { return i.driverID }
-func (i defaultInputImpl) TeamID() int32          { return i.teamID }
-func (i defaultInputImpl) IsGuest() bool          { return i.isGuest }
-func (i defaultInputImpl) Ignored() bool          { return i.ignored }
-func (i defaultInputImpl) Incidents() int32       { return i.incidents }
-func (i defaultInputImpl) Offtracks() int32       { return i.offtracks }
-func (i defaultInputImpl) LapsCompleted() int32   { return i.lapsCompleted }
-func (i defaultInputImpl) FastestLap() int32      { return i.fastestLap }
-func (i defaultInputImpl) TeamDriverIDs() []int32 { return i.teamDriverIDs }
+func (i defaultInputImpl) FinishPosition() int32   { return i.finishPosition }
+func (i defaultInputImpl) QualiPosition() int32    { return i.qualiPosition }
+func (i defaultInputImpl) SimulationState() string { return i.simulationState }
+func (i defaultInputImpl) ReferenceID() int32      { return i.referenceID }
+func (i defaultInputImpl) ClassID() int32          { return i.classID }
+func (i defaultInputImpl) DriverID() int32         { return i.driverID }
+func (i defaultInputImpl) TeamID() int32           { return i.teamID }
+func (i defaultInputImpl) IsGuest() bool           { return i.isGuest }
+func (i defaultInputImpl) Ignored() bool           { return i.ignored }
+func (i defaultInputImpl) Incidents() int32        { return i.incidents }
+func (i defaultInputImpl) Offtracks() int32        { return i.offtracks }
+func (i defaultInputImpl) LapsCompleted() int32    { return i.lapsCompleted }
+func (i defaultInputImpl) FastestLap() int32       { return i.fastestLap }
+func (i defaultInputImpl) TeamDriverIDs() []int32  { return i.teamDriverIDs }

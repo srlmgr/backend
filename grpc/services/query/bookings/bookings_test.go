@@ -45,6 +45,11 @@ func TestBookingEntryToProtoMapsLegacySources(t *testing.T) {
 			sourceType: "legacy_penalty_points",
 			want:       commonv1.BookingSourceType_BOOKING_SOURCE_TYPE_LEGACY_PENALTY_POINTS,
 		},
+		{
+			name:       "finished race",
+			sourceType: "finished_race",
+			want:       commonv1.BookingSourceType_BOOKING_SOURCE_TYPE_FINISHED_RACE,
+		},
 	}
 
 	for _, tt := range tests {

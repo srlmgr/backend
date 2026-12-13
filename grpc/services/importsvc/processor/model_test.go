@@ -149,6 +149,47 @@ func TestPointSystemSettingsFromDB_MapsPoliciesAndGridSettings(t *testing.T) {
 	}
 }
 
+func TestPointSystemSettingsFromDB_MapsFinishedRacePolicy(t *testing.T) {
+	t.Parallel()
+
+	policy := &commonv1.PointPolicySettings{
+		Name: commonv1.PointPolicy_POINT_POLICY_FINISHED_RACE,
+		Config: &commonv1.PointPolicySettings_FinishedRaceBonuses{
+			FinishedRaceBonuses: &commonv1.FinishedRaceConfig{
+				Bonuses: []*commonv1.FinishedRace{
+					{Points: 2},
+					{Points: 3},
+				},
+			},
+		},
+	}
+	ps := &models.PointSystem{GuestPoints: true}
+	ps.R.PointRules = models.PointRuleSlice{
+		newRule(t, 1, 0, "Race 1", policy),
+	}
+
+	settings, err := (&EventProcInfoCollector{}).pointSystemSettingsFromDB(ps)
+	if err != nil {
+		t.Fatalf("pointSystemSettingsFromDB returned error: %v", err)
+	}
+	got := settings.Races[0].AwardSettings[0].Points[points.PointPolicyFinishedRace]
+	if len(got) != 2 || got[0] != 2 || got[1] != 3 {
+		t.Fatalf("unexpected finished race bonuses: %+v", got)
+	}
+	if !containsPolicy(settings.Races[0].Policies, points.PointPolicyFinishedRace) {
+		t.Fatal("expected finished race policy in race settings")
+	}
+}
+
+func containsPolicy(policies []points.PointPolicyType, want points.PointPolicyType) bool {
+	for _, policy := range policies {
+		if policy == want {
+			return true
+		}
+	}
+	return false
+}
+
 func newRule(
 	t *testing.T,
 	id int32,

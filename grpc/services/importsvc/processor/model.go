@@ -215,6 +215,12 @@ func applyPointPolicyConfig(
 			policyType,
 			cfg.OfftracksExceeded.GetRules(),
 		)
+	case *commonv1.PointPolicySettings_FinishedRaceBonuses:
+		upsertFinishedRaceBonuses(
+			raceSettings,
+			policyType,
+			cfg.FinishedRaceBonuses.GetBonuses(),
+		)
 	default:
 		// Keep policy in the policy list even if it has no config payload.
 	}
@@ -276,6 +282,8 @@ func mapPolicyType(policy commonv1.PointPolicy) (points.PointPolicyType, error) 
 		return points.PointPolicyTopNFinishers, nil
 	case commonv1.PointPolicy_POINT_POLICY_STEWARD_PENALTY:
 		return points.PointPolicyStewardPenalty, nil
+	case commonv1.PointPolicy_POINT_POLICY_FINISHED_RACE:
+		return points.PointPolicyFinishedRace, nil
 	default:
 		return 0, fmt.Errorf("unsupported point policy: %s", policy.String())
 	}
@@ -331,6 +339,20 @@ func upsertOfftracksExceededPenalties(
 		}
 		raceSettings.PenaltySettings[idx].Arguments[policyType] = settings
 	}
+}
+
+//nolint:whitespace // editor/linter issue
+func upsertFinishedRaceBonuses(
+	raceSettings *points.RaceSettings,
+	policyType points.PointPolicyType,
+	bonuses []*commonv1.FinishedRace,
+) {
+	ensureAwardSettingsLen(raceSettings, 1)
+	values := make([]points.PointType, 0, len(bonuses))
+	for _, bonus := range bonuses {
+		values = append(values, points.PointType(bonus.GetPoints()))
+	}
+	raceSettings.AwardSettings[0].Points[policyType] = values
 }
 
 func ensureAwardSettingsLen(raceSettings *points.RaceSettings, minLen int) {
