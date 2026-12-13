@@ -663,7 +663,7 @@ func isKnownEventProcessingState(processingState string) bool {
 
 // ResultEntryToResultEntry converts a ResultEntry model to a ResultEntry message.
 //
-//nolint:lll // readability
+//nolint:lll,funlen // readability
 func (s *ConvService) ResultEntryToResultEntry(model *models.ResultEntry) *commonv1.ResultEntry {
 	if model == nil {
 		return nil
@@ -703,6 +703,19 @@ func (s *ConvService) ResultEntryToResultEntry(model *models.ResultEntry) *commo
 		entry.State = commonv1.ResultEntryState_RESULT_ENTRY_STATE_IGNORE
 	default:
 		entry.State = commonv1.ResultEntryState_RESULT_ENTRY_STATE_UNSPECIFIED
+	}
+
+	switch model.SimulationState {
+	case ResultSimulationStateFinished:
+		entry.SimulationState = commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_FINISHED
+	case ResultSimulationStateDNF:
+		entry.SimulationState = commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DNF
+	case ResultSimulationStateDQ:
+		entry.SimulationState = commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DQ
+	case ResultSimulationStateDNS:
+		entry.SimulationState = commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DNS
+	default:
+		entry.SimulationState = commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_UNSPECIFIED
 	}
 
 	return entry

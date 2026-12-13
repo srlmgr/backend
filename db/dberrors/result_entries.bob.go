@@ -46,6 +46,13 @@ var ResultEntryErrors = &resultEntryErrors{
 		s:       "result_entries_quali_lap_time_ms_check",
 	},
 
+	ErrCheckResultEntriesSimulationStateCheck: &CheckConstraintError{
+		schema:  "",
+		table:   "result_entries",
+		columns: []string{"simulation_state"},
+		s:       "result_entries_simulation_state_check",
+	},
+
 	ErrCheckResultEntriesStateCheck: &CheckConstraintError{
 		schema:  "",
 		table:   "result_entries",
@@ -73,6 +80,8 @@ type resultEntryErrors struct {
 	ErrCheckResultEntriesLapsCompletedCheck *CheckConstraintError
 
 	ErrCheckResultEntriesQualiLapTimeMsCheck *CheckConstraintError
+
+	ErrCheckResultEntriesSimulationStateCheck *CheckConstraintError
 
 	ErrCheckResultEntriesStateCheck *CheckConstraintError
 

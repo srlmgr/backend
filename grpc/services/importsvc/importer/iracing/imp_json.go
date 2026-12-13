@@ -264,9 +264,10 @@ func (p *jsonProcessor) mapResultRow(
 	r *Result, hasRace bool, offtracks map[int]int,
 ) *processor.ResultRow {
 	row := &processor.ResultRow{
-		CarID:     strconv.Itoa(r.CarID),
-		Car:       r.CarName,
-		CarNumber: r.Livery.CarNumber,
+		CarID:           strconv.Itoa(r.CarID),
+		Car:             r.CarName,
+		CarNumber:       r.Livery.CarNumber,
+		SimulationState: normalizeSimulationState(r.ReasonOutID, r.ReasonOut),
 	}
 	if p.isTeamRace {
 		// Team races are keyed by team identifiers in result rows.

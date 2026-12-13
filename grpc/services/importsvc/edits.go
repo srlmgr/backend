@@ -161,14 +161,17 @@ func buildResultEntrySetterFromProto(
 		Incidents:         omitnull.From(row.GetIncidents()),
 		Offtracks:         omit.From(row.GetOfftracks()),
 		State:             omit.From(resultStateToStr(row.GetState())),
-		IsGuestStarter:    omit.From(row.GetIsGuestDriver()),
-		AdminNotes:        omitnull.From(row.GetAdminNotes()),
-		RawCarName:        omitnull.From(row.GetRawCarName()),
-		RawDriverName:     omitnull.From(row.GetRawDriverName()),
-		RawTeamName:       omitnull.From(row.GetRawTeamName()),
-		CarNumber:         omitnull.From(row.GetCarNumber()),
-		UpdatedAt:         omit.From(time.Now()),
-		UpdatedBy:         omit.From(execUser),
+		SimulationState: omit.From(
+			resultSimulationStateToStr(row.GetSimulationState()),
+		),
+		IsGuestStarter: omit.From(row.GetIsGuestDriver()),
+		AdminNotes:     omitnull.From(row.GetAdminNotes()),
+		RawCarName:     omitnull.From(row.GetRawCarName()),
+		RawDriverName:  omitnull.From(row.GetRawDriverName()),
+		RawTeamName:    omitnull.From(row.GetRawTeamName()),
+		CarNumber:      omitnull.From(row.GetCarNumber()),
+		UpdatedAt:      omit.From(time.Now()),
+		UpdatedBy:      omit.From(execUser),
 	}
 
 	return setter
@@ -195,5 +198,23 @@ func resultStateToStr(state commonv1.ResultEntryState) string {
 		return conversion.ResultStateIgnore
 	default:
 		return ""
+	}
+}
+
+//nolint:exhaustive,whitespace // by design; editor/linter issue
+func resultSimulationStateToStr(
+	state commonv1.ResultEntrySimulationState,
+) string {
+	switch state {
+	case commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_FINISHED:
+		return conversion.ResultSimulationStateFinished
+	case commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DNF:
+		return conversion.ResultSimulationStateDNF
+	case commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DQ:
+		return conversion.ResultSimulationStateDQ
+	case commonv1.ResultEntrySimulationState_RESULT_ENTRY_SIMULATION_STATE_DNS:
+		return conversion.ResultSimulationStateDNS
+	default:
+		return conversion.ResultSimulationStateUnspecified
 	}
 }

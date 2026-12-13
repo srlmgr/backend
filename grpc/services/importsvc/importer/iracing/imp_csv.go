@@ -191,26 +191,29 @@ func parseResultsCSV(header []string, records [][]string) (
 		if err != nil {
 			return nil, fmt.Errorf("row %d: %w", i+1, err)
 		}
+		outID, _ := strconv.Atoi(strings.TrimSpace(mapped["Out ID"]))
+		simulationState := normalizeSimulationState(outID, mapped["Out"])
 		mainEntry, ok := lo.Find(rows, func(item *processor.ResultRow) bool {
 			return item.FinPos == finPos
 		})
 		if !ok {
 			rows = append(rows, &processor.ResultRow{
-				FinPos:         finPos,
-				CarID:          carID,
-				Car:            car,
-				TeamID:         teamID,
-				DriverID:       custID,
-				Name:           name,
-				StartPos:       startPos,
-				CarNumber:      carNumber,
-				Interval:       interval,
-				LapsLed:        lapsLed,
-				QualiLapTime:   qualifyLapTime,
-				TotalTime:      avgLapTime * laps,
-				FastestLapTime: fastestLapTime,
-				Laps:           laps,
-				Incidents:      inc,
+				FinPos:          finPos,
+				CarID:           carID,
+				Car:             car,
+				TeamID:          teamID,
+				DriverID:        custID,
+				Name:            name,
+				StartPos:        startPos,
+				CarNumber:       carNumber,
+				Interval:        interval,
+				LapsLed:         lapsLed,
+				QualiLapTime:    qualifyLapTime,
+				TotalTime:       avgLapTime * laps,
+				FastestLapTime:  fastestLapTime,
+				Laps:            laps,
+				Incidents:       inc,
+				SimulationState: simulationState,
 			})
 		} else {
 			if mainEntry.TeamDrivers == nil {
